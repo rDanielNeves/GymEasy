@@ -1,0 +1,25 @@
+# Dependências
+node_modules/
+
+# Build e cobertura
+dist/
+coverage/
+
+# Código gerado pelo Prisma
+backend/src/generated/
+
+# Ambiente e segredos
+.env
+.env.*
+!.env.example
+
+# Bancos locais
+*.sqlite
+*.sqlite-journal
+*.db
+
+# Logs e sistema
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db

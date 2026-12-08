@@ -1,0 +1,39 @@
+{
+  "name": "gymeasy",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "22.x"
+  },
+  "workspaces": [
+    "shared",
+    "backend",
+    "frontend"
+  ],
+  "scripts": {
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "build": "npm run build --workspaces --if-present",
+    "db:validate": "npm run db:validate -w @gymeasy/backend",
+    "db:generate": "npm run db:generate -w @gymeasy/backend",
+    "db:migrate:deploy": "npm run db:migrate:deploy -w @gymeasy/backend",
+    "db:status": "npm run db:status -w @gymeasy/backend",
+    "dev:api": "npm run dev -w @gymeasy/backend",
+    "dev:web": "npm run dev -w @gymeasy/frontend"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^22.20.7",
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.1.9",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "prettier": "^3.10.2",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2"
+  }
+}

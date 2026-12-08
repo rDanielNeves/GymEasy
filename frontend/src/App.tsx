@@ -1,0 +1,171 @@
+import { useState } from "react";
+import { History } from "./screens/History.js";
+import { Home } from "./screens/Home.js";
+import { Measurements } from "./screens/Measurements.js";
+import { Onboarding } from "./screens/Onboarding.js";
+import { WorkoutEditor } from "./screens/WorkoutEditor.js";
+import { WorkoutList } from "./screens/WorkoutList.js";
+import { WorkoutSession } from "./screens/WorkoutSession.js";
+import { useStore } from "./state/store.js";
+import { hasSeenOnboarding, markOnboardingSeen } from "./state/onboarding.js";
+
+type View =
+  | { readonly name: "home" }
+  | { readonly name: "list" }
+  | { readonly name: "editor"; readonly workoutId?: string }
+  | { readonly name: "session"; readonly workoutId: string }
+  | { readonly name: "measurements" }
+  | { readonly name: "history" };
+
+const NAV_ITEMS: readonly { readonly view: View["name"]; readonly label: string }[] = [
+  { view: "home", label: "Início" },
+  { view: "list", label: "Treinos" },
+  { view: "measurements", label: "Medidas" },
+  { view: "history", label: "Histórico" },
+];
+
+interface AppProps {
+  /** Nome de quem está logado; sem ele o cabeçalho não mostra a conta. */
+  readonly userName?: string;
+  readonly onLogout?: () => void;
+  /** Aviso geral, como falha ao salvar. */
+  readonly notice?: string | null;
+  readonly onDismissNotice?: () => void;
+}
+
+export function App({ userName, onLogout, notice, onDismissNotice }: AppProps = {}) {
+  const { state } = useStore();
+  const [view, setView] = useState<View>({ name: "home" });
+  const [onboarding, setOnboarding] = useState(() => !hasSeenOnboarding());
+
+  if (onboarding) {
+    return (
+      <>
+        <header className="app-header">
+          <h1>GymEasy</h1>
+        </header>
+        <main>
+          <Onboarding
+            onFinish={() => {
+              markOnboardingSeen();
+              setOnboarding(false);
+            }}
+          />
+        </main>
+      </>
+    );
+  }
+
+  function goTo(name: View["name"]) {
+    setView({ name } as View);
+  }
+
+  let content;
+  switch (view.name) {
+    case "home":
+      content = (
+        <Home
+          onStart={(workoutId) => {
+            setView({ name: "session", workoutId });
+          }}
+        />
+      );
+      break;
+    case "list":
+      content = (
+        <WorkoutList
+          onStart={(workoutId) => {
+            setView({ name: "session", workoutId });
+          }}
+          onEdit={(workoutId) => {
+            setView({ name: "editor", workoutId });
+          }}
+          onNew={() => {
+            setView({ name: "editor" });
+          }}
+        />
+      );
+      break;
+    case "editor": {
+      const workout = state.workouts.find((item) => item.id === view.workoutId);
+      content = (
+        <WorkoutEditor
+          key={view.workoutId ?? "new"}
+          workout={workout}
+          onDone={() => {
+            goTo("list");
+          }}
+        />
+      );
+      break;
+    }
+    case "session":
+      content = (
+        <WorkoutSession
+          key={view.workoutId}
+          workoutId={view.workoutId}
+          onExit={() => {
+            goTo("history");
+          }}
+        />
+      );
+      break;
+    case "measurements":
+      content = <Measurements />;
+      break;
+    case "history":
+      content = <History />;
+      break;
+  }
+
+  const activeName = view.name === "editor" || view.name === "session" ? "list" : view.name;
+
+  return (
+    <>
+      <header className="app-header">
+        <h1>GymEasy</h1>
+        {userName ? (
+          <div className="account">
+            <span className="muted">Olá, {userName}!</span>
+            {onLogout ? (
+              <button type="button" className="secondary small" onClick={onLogout}>
+                Sair
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+        <nav aria-label="Principal">
+          {NAV_ITEMS.map((item) => {
+            const active = activeName === item.view;
+            return (
+              <button
+                key={item.view}
+                type="button"
+                className={active ? "nav-button active" : "nav-button secondary"}
+                aria-current={active ? "page" : undefined}
+                onClick={() => {
+                  goTo(item.view);
+                }}
+              >
+                {item.label}
+              </button>
+            );
+          })}
+        </nav>
+      </header>
+      <main>
+        {notice ? (
+          <div role="alert" className="error notice">
+            <p>{notice}</p>
+            {onDismissNotice ? (
+              <button type="button" className="secondary small" onClick={onDismissNotice}>
+                Entendi
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+        {content}
+      </main>
+    </>
+  );
+}

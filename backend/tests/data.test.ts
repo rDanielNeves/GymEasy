@@ -1,0 +1,190 @@
+import { randomUUID } from "node:crypto";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { UserData } from "@gymeasy/shared";
+import { Client, createTestApp } from "./helpers.js";
+
+let ctx: Awaited<ReturnType<typeof createTestApp>>;
+let ana: Client;
+
+beforeEach(async () => {
+  ctx = await createTestApp();
+  ana = new Client(ctx.app);
+  await ana.register("Ana", "ana@exemplo.com");
+});
+afterEach(async () => {
+  await ctx.close();
+});
+
+async function dataOf(client: Client): Promise<UserData> {
+  const response = await client.request("GET", "/api/data");
+  expect(response.status).toBe(200);
+  return (await response.json()) as UserData;
+}
+
+const workoutBody = {
+  name: "Treino A",
+  muscleGroup: "Peito",
+  exercises: [
+    { exerciseId: "supino", plannedSets: 3, targetReps: 10, targetLoadKg: 40 },
+    { exerciseId: "crucifixo", plannedSets: 3, targetReps: 12, targetLoadKg: 10 },
+  ],
+};
+
+function runBody(workoutId: string, startedAt = "2026-12-01T10:00:00.000Z") {
+  return {
+    id: randomUUID(),
+    workoutId,
+    workoutName: "Treino A",
+    startedAt,
+    exercises: [
+      {
+        exerciseId: "supino",
+        plannedSets: 3,
+        targetReps: 10,
+        targetLoadKg: 40,
+        sets: [
+          { setNumber: 1, reps: 10, loadKg: 40 },
+          { setNumber: 2, reps: 10, loadKg: 40 },
+          { setNumber: 3, reps: 9, loadKg: 40 },
+        ],
+      },
+    ],
+  };
+}
+
+describe("dados do usuário", () => {
+  it("começa vazio", async () => {
+    expect(await dataOf(ana)).toEqual({ workouts: [], runs: [], measurements: [], decidedAt: {} });
+  });
+
+  it("cria e edita um treino mantendo a ordem dos exercícios", async () => {
+    const id = randomUUID();
+    expect((await ana.request("PUT", `/api/workouts/${id}`, workoutBody)).status).toBe(204);
+    const reordered = {
+      ...workoutBody,
+      name: "Treino A+",
+      exercises: workoutBody.exercises.toReversed(),
+    };
+    expect((await ana.request("PUT", `/api/workouts/${id}`, reordered)).status).toBe(204);
+
+    const { workouts } = await dataOf(ana);
+    expect(workouts).toEqual([{ id, ...reordered }]);
+  });
+
+  it("recusa treino com valores fora das regras", async () => {
+    const response = await ana.request("PUT", `/api/workouts/${randomUUID()}`, {
+      ...workoutBody,
+      exercises: [{ exerciseId: "supino", plannedSets: 3, targetReps: 10, targetLoadKg: 900 }],
+    });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ error: "carga deve estar entre 0 e 500 kg" });
+
+    const unknown = await ana.request("PUT", `/api/workouts/${randomUUID()}`, {
+      ...workoutBody,
+      exercises: [{ exerciseId: "voador", plannedSets: 3, targetReps: 10, targetLoadKg: 10 }],
+    });
+    expect(unknown.status).toBe(400);
+  });
+
+  it("grava sessões com séries e devolve no histórico", async () => {
+    const workoutId = randomUUID();
+    await ana.request("PUT", `/api/workouts/${workoutId}`, workoutBody);
+    const run = runBody(workoutId);
+    expect((await ana.request("POST", "/api/runs", run)).status).toBe(201);
+    expect((await ana.request("POST", "/api/runs", run)).status).toBe(409);
+
+    const { runs } = await dataOf(ana);
+    expect(runs).toEqual([run]);
+  });
+
+  it("recusa série fora do planejado", async () => {
+    const workoutId = randomUUID();
+    await ana.request("PUT", `/api/workouts/${workoutId}`, workoutBody);
+    const run = runBody(workoutId);
+    const bad = {
+      ...run,
+      exercises: [{ ...run.exercises[0], sets: [{ setNumber: 4, reps: 10, loadKg: 40 }] }],
+    };
+    expect((await ana.request("POST", "/api/runs", bad)).status).toBe(400);
+  });
+
+  it("grava medidas e recusa valores fora da faixa ou datas futuras", async () => {
+    const entry = { id: randomUUID(), type: "body_weight", date: "2026-11-30", value: 81.5 };
+    expect((await ana.request("POST", "/api/measurements", entry)).status).toBe(201);
+    expect(
+      (await ana.request("POST", "/api/measurements", { ...entry, id: randomUUID(), value: 5 }))
+        .status,
+    ).toBe(400);
+    expect(
+      (
+        await ana.request("POST", "/api/measurements", {
+          ...entry,
+          id: randomUUID(),
+          date: "2999-01-01",
+        })
+      ).status,
+    ).toBe(400);
+
+    expect((await dataOf(ana)).measurements).toEqual([entry]);
+  });
+
+  it("aceitar a sugestão muda a meta do treino; recusar só registra a decisão", async () => {
+    const workoutId = randomUUID();
+    await ana.request("PUT", `/api/workouts/${workoutId}`, workoutBody);
+
+    const accept = {
+      workoutId,
+      exerciseId: "supino",
+      loadKg: 42.5,
+      at: "2026-12-02T10:00:00.000Z",
+    };
+    expect((await ana.request("POST", "/api/decisions", accept)).status).toBe(204);
+    let data = await dataOf(ana);
+    expect(data.workouts[0]?.exercises[0]?.targetLoadKg).toBe(42.5);
+    expect(data.decidedAt[`${workoutId}:supino`]).toBe("2026-12-02T10:00:00.000Z");
+
+    const refuse = {
+      workoutId,
+      exerciseId: "supino",
+      loadKg: null,
+      at: "2026-12-05T10:00:00.000Z",
+    };
+    expect((await ana.request("POST", "/api/decisions", refuse)).status).toBe(204);
+    data = await dataOf(ana);
+    expect(data.workouts[0]?.exercises[0]?.targetLoadKg).toBe(42.5);
+    expect(data.decidedAt[`${workoutId}:supino`]).toBe("2026-12-05T10:00:00.000Z");
+  });
+});
+
+describe("isolamento entre usuários", () => {
+  it("um usuário não vê nem altera os dados do outro", async () => {
+    const workoutId = randomUUID();
+    await ana.request("PUT", `/api/workouts/${workoutId}`, workoutBody);
+    await ana.request("POST", "/api/runs", runBody(workoutId));
+
+    const bia = new Client(ctx.app);
+    await bia.register("Bia", "bia@exemplo.com");
+    expect(await dataOf(bia)).toEqual({ workouts: [], runs: [], measurements: [], decidedAt: {} });
+
+    const hijack = await bia.request("PUT", `/api/workouts/${workoutId}`, {
+      ...workoutBody,
+      name: "Roubado",
+    });
+    expect(hijack.status).toBe(404);
+    expect((await bia.request("POST", "/api/runs", runBody(workoutId))).status).toBe(404);
+    expect(
+      (
+        await bia.request("POST", "/api/decisions", {
+          workoutId,
+          exerciseId: "supino",
+          loadKg: 100,
+          at: "2026-12-02T10:00:00.000Z",
+        })
+      ).status,
+    ).toBe(404);
+
+    const { workouts } = await dataOf(ana);
+    expect(workouts[0]?.name).toBe("Treino A");
+    expect(workouts[0]?.exercises[0]?.targetLoadKg).toBe(40);
+  });
+});

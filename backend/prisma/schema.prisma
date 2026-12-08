@@ -1,0 +1,127 @@
+// Schema do GymEasy. A URL do banco é lida de DATABASE_URL via prisma.config.ts.
+// Todo dado pessoal pertence a um User e é apagado junto com ele.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id            String         @id @default(uuid()) @db.Uuid
+  email         String         @unique
+  name          String
+  passwordHash  String         @map("password_hash")
+  createdAt     DateTime       @default(now()) @map("created_at")
+  workouts      Workout[]
+  runs          WorkoutRun[]
+  measurements  Measurement[]
+  loadDecisions LoadDecision[]
+
+  @@map("users")
+}
+
+/// Plano de treino montado pelo usuário.
+model Workout {
+  id          String            @id @db.Uuid
+  userId      String            @map("user_id") @db.Uuid
+  user        User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name        String
+  muscleGroup String            @map("muscle_group")
+  createdAt   DateTime          @default(now()) @map("created_at")
+  updatedAt   DateTime          @updatedAt @map("updated_at")
+  exercises   WorkoutExercise[]
+
+  @@index([userId])
+  @@map("workouts")
+}
+
+/// Exercício dentro de um treino, com a meta vigente. exerciseId aponta para o catálogo em @gymeasy/shared.
+model WorkoutExercise {
+  id           String  @id @default(uuid()) @db.Uuid
+  workoutId    String  @map("workout_id") @db.Uuid
+  workout      Workout @relation(fields: [workoutId], references: [id], onDelete: Cascade)
+  position     Int
+  exerciseId   String  @map("exercise_id")
+  plannedSets  Int     @map("planned_sets")
+  targetReps   Int     @map("target_reps")
+  targetLoadKg Float   @map("target_load_kg")
+
+  @@unique([workoutId, position])
+  @@map("workout_exercises")
+}
+
+/// Sessão de treino realizada. Guarda nome e metas do dia, para o histórico não mudar se o treino mudar.
+model WorkoutRun {
+  id          String        @id @db.Uuid
+  userId      String        @map("user_id") @db.Uuid
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workoutId   String        @map("workout_id") @db.Uuid
+  workoutName String        @map("workout_name")
+  startedAt   DateTime      @map("started_at")
+  exercises   RunExercise[]
+
+  @@index([userId, startedAt])
+  @@map("workout_runs")
+}
+
+model RunExercise {
+  id           String     @id @default(uuid()) @db.Uuid
+  runId        String     @map("run_id") @db.Uuid
+  run          WorkoutRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  position     Int
+  exerciseId   String     @map("exercise_id")
+  plannedSets  Int        @map("planned_sets")
+  targetReps   Int        @map("target_reps")
+  targetLoadKg Float      @map("target_load_kg")
+  sets         RunSet[]
+
+  @@unique([runId, position])
+  @@map("run_exercises")
+}
+
+model RunSet {
+  id            String      @id @default(uuid()) @db.Uuid
+  runExerciseId String      @map("run_exercise_id") @db.Uuid
+  runExercise   RunExercise @relation(fields: [runExerciseId], references: [id], onDelete: Cascade)
+  setNumber     Int         @map("set_number")
+  reps          Int
+  loadKg        Float       @map("load_kg")
+
+  @@unique([runExerciseId, setNumber])
+  @@map("run_sets")
+}
+
+enum MeasurementType {
+  body_weight
+  waist
+  arm
+}
+
+model Measurement {
+  id     String          @id @db.Uuid
+  userId String          @map("user_id") @db.Uuid
+  user   User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type   MeasurementType
+  /// Data do registro (sem horário).
+  date   DateTime        @db.Date
+  value  Float
+
+  @@index([userId, type, date])
+  @@map("measurements")
+}
+
+/// Última decisão (aceitar, ajustar ou recusar) sobre a sugestão de carga de um exercício num treino.
+model LoadDecision {
+  userId     String   @map("user_id") @db.Uuid
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workoutId  String   @map("workout_id") @db.Uuid
+  exerciseId String   @map("exercise_id")
+  decidedAt  DateTime @map("decided_at")
+
+  @@id([userId, workoutId, exerciseId])
+  @@map("load_decisions")
+}

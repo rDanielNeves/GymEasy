@@ -1,0 +1,2 @@
+-- Baseline vazia do GymEasy: nenhuma tabela nesta migração.
+-- Não editar após aplicada; novas mudanças entram em migrações próprias.
