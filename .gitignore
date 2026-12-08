@@ -23,3 +23,6 @@ backend/src/generated/
 npm-debug.log*
 .DS_Store
 Thumbs.db
+
+# Saída de build da Vercel
+.vercel/

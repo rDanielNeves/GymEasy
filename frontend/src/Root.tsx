@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { EXERCISE_LIBRARY, type UserData, type UserProfile } from "@gymeasy/shared";
 import { ApiError, type Api } from "./api.js";
 import { App } from "./App.js";
+import { AccountScreen } from "./screens/AccountScreen.js";
 import { AuthScreen } from "./screens/AuthScreen.js";
 import { StoreProvider, type Action } from "./state/store.js";
 import { persistAction } from "./state/sync.js";
@@ -135,6 +136,19 @@ export function Root({ api }: RootProps) {
           onAction={handleAction}
         >
           <App
+            account={
+              <AccountScreen
+                api={api}
+                user={phase.user}
+                onUserChange={(updated) => {
+                  setPhase({ ...phase, user: updated });
+                }}
+                onDeleted={() => {
+                  setSaveError(null);
+                  setPhase({ name: "signedOut" });
+                }}
+              />
+            }
             userName={phase.user.name}
             onLogout={() => void logout()}
             notice={saveError}

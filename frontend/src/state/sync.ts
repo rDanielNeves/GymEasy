@@ -10,6 +10,12 @@ export function persistAction(api: Api, action: Action): Promise<void> {
       return api.saveRun(action.run);
     case "addMeasurement":
       return api.addMeasurement(action.entry);
+    case "deleteWorkout":
+      return api.deleteWorkout(action.workoutId);
+    case "deleteRun":
+      return api.deleteRun(action.runId);
+    case "deleteMeasurement":
+      return api.deleteMeasurement(action.measurementId);
     case "decideLoad":
       return api.decideLoad({
         workoutId: action.workoutId,

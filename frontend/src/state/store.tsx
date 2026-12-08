@@ -15,6 +15,9 @@ export type Action =
   | { readonly type: "saveWorkout"; readonly workout: Workout }
   | { readonly type: "finishRun"; readonly run: WorkoutRun }
   | { readonly type: "addMeasurement"; readonly entry: MeasurementEntry }
+  | { readonly type: "deleteWorkout"; readonly workoutId: string }
+  | { readonly type: "deleteRun"; readonly runId: string }
+  | { readonly type: "deleteMeasurement"; readonly measurementId: string }
   | {
       readonly type: "decideLoad";
       readonly workoutId: string;
@@ -44,6 +47,25 @@ export function appReducer(state: AppState, action: Action): AppState {
       return { ...state, runs: [...state.runs, action.run] };
     case "addMeasurement":
       return { ...state, measurements: [...state.measurements, action.entry] };
+    case "deleteWorkout": {
+      // As sessões ficam no histórico; só as decisões de carga do treino vão embora.
+      const prefix = decisionKey(action.workoutId, "");
+      const decidedAt = Object.fromEntries(
+        Object.entries(state.decidedAt).filter(([key]) => !key.startsWith(prefix)),
+      );
+      return {
+        ...state,
+        workouts: state.workouts.filter((workout) => workout.id !== action.workoutId),
+        decidedAt,
+      };
+    }
+    case "deleteRun":
+      return { ...state, runs: state.runs.filter((run) => run.id !== action.runId) };
+    case "deleteMeasurement":
+      return {
+        ...state,
+        measurements: state.measurements.filter((entry) => entry.id !== action.measurementId),
+      };
     case "decideLoad": {
       // Aceitar ou ajustar: a meta do treino passa a ser a carga decidida pelo usuário.
       const workouts = state.workouts.map((workout) =>

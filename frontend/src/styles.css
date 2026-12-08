@@ -186,6 +186,18 @@ figcaption {
   margin: 0.5rem 0;
 }
 
+/* Pergunta "Excluir…?" na própria linha */
+.confirm {
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  border-left: 3px solid var(--accent);
+  background: var(--surface-raised);
+}
+
+.confirm p {
+  margin: 0;
+}
+
 fieldset,
 .card,
 details.howto,
@@ -364,6 +376,19 @@ figure.chart {
   background: #2a0b0a;
   border: 1px solid var(--accent);
   color: #ffffff;
+}
+
+.success {
+  margin: 0 0 1rem;
+  padding: 0.75rem;
+  border-radius: 10px;
+  border-left: 3px solid var(--text);
+  background: var(--surface-raised);
+  color: var(--text);
+}
+
+.danger-zone {
+  border-color: var(--accent);
 }
 
 table {

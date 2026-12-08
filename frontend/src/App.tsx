@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { History } from "./screens/History.js";
 import { Home } from "./screens/Home.js";
 import { Measurements } from "./screens/Measurements.js";
@@ -15,7 +15,8 @@ type View =
   | { readonly name: "editor"; readonly workoutId?: string }
   | { readonly name: "session"; readonly workoutId: string }
   | { readonly name: "measurements" }
-  | { readonly name: "history" };
+  | { readonly name: "history" }
+  | { readonly name: "account" };
 
 const NAV_ITEMS: readonly { readonly view: View["name"]; readonly label: string }[] = [
   { view: "home", label: "Início" },
@@ -31,9 +32,11 @@ interface AppProps {
   /** Aviso geral, como falha ao salvar. */
   readonly notice?: string | null;
   readonly onDismissNotice?: () => void;
+  /** Tela "Minha conta"; sem ela o cabeçalho não mostra o botão. */
+  readonly account?: ReactNode;
 }
 
-export function App({ userName, onLogout, notice, onDismissNotice }: AppProps = {}) {
+export function App({ userName, onLogout, notice, onDismissNotice, account }: AppProps = {}) {
   const { state } = useStore();
   const [view, setView] = useState<View>({ name: "home" });
   const [onboarding, setOnboarding] = useState(() => !hasSeenOnboarding());
@@ -116,6 +119,9 @@ export function App({ userName, onLogout, notice, onDismissNotice }: AppProps = 
     case "history":
       content = <History />;
       break;
+    case "account":
+      content = account;
+      break;
   }
 
   const activeName = view.name === "editor" || view.name === "session" ? "list" : view.name;
@@ -127,6 +133,18 @@ export function App({ userName, onLogout, notice, onDismissNotice }: AppProps = 
         {userName ? (
           <div className="account">
             <span className="muted">Olá, {userName}!</span>
+            {account ? (
+              <button
+                type="button"
+                className="secondary small"
+                aria-current={view.name === "account" ? "page" : undefined}
+                onClick={() => {
+                  goTo("account");
+                }}
+              >
+                Minha conta
+              </button>
+            ) : null}
             {onLogout ? (
               <button type="button" className="secondary small" onClick={onLogout}>
                 Sair

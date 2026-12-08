@@ -21,14 +21,27 @@ const setCount = rule(validateSetCount);
 const exerciseId = z.string().refine(isKnownExercise, { error: "exercício desconhecido" });
 const isoDateTime = z.iso.datetime({ offset: true, error: "data e hora inválidas" });
 
+const personName = z.string().trim().min(1, "informe seu nome").max(80, "nome muito longo");
+const newPassword = z
+  .string()
+  .min(8, "a senha deve ter pelo menos 8 caracteres")
+  .max(200, "senha muito longa");
+
 export const registerSchema = z.object({
-  name: z.string().trim().min(1, "informe seu nome").max(80, "nome muito longo"),
+  name: personName,
   email: z.string().trim().toLowerCase().max(200).pipe(z.email("e-mail inválido")),
-  password: z
-    .string()
-    .min(8, "a senha deve ter pelo menos 8 caracteres")
-    .max(200, "senha muito longa"),
+  password: newPassword,
 });
+
+export const profileSchema = z.object({ name: personName });
+
+export const passwordChangeSchema = z.object({
+  currentPassword: z.string(),
+  newPassword,
+});
+
+/** Excluir a conta pede a senha, para um clique acidental ou sessão esquecida não apagar tudo. */
+export const deleteAccountSchema = z.object({ password: z.string() });
 
 export const loginSchema = z.object({
   email: z.string().trim().toLowerCase(),

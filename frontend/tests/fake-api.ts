@@ -17,6 +17,12 @@ export function fakeApi(overrides: Partial<Api> = {}) {
     saveRun: vi.fn<Api["saveRun"]>().mockResolvedValue(undefined),
     addMeasurement: vi.fn<Api["addMeasurement"]>().mockResolvedValue(undefined),
     decideLoad: vi.fn<Api["decideLoad"]>().mockResolvedValue(undefined),
+    deleteWorkout: vi.fn<Api["deleteWorkout"]>().mockResolvedValue(undefined),
+    deleteRun: vi.fn<Api["deleteRun"]>().mockResolvedValue(undefined),
+    deleteMeasurement: vi.fn<Api["deleteMeasurement"]>().mockResolvedValue(undefined),
+    updateProfile: vi.fn<Api["updateProfile"]>().mockResolvedValue(ANA),
+    changePassword: vi.fn<Api["changePassword"]>().mockResolvedValue(undefined),
+    deleteAccount: vi.fn<Api["deleteAccount"]>().mockResolvedValue(undefined),
     ...overrides,
   };
   return api;

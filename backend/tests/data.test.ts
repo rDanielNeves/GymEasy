@@ -188,3 +188,70 @@ describe("isolamento entre usuários", () => {
     expect(workouts[0]?.exercises[0]?.targetLoadKg).toBe(40);
   });
 });
+
+describe("exclusão", () => {
+  it("apaga um treino e suas decisões, mas mantém as sessões no histórico", async () => {
+    const workoutId = randomUUID();
+    await ana.request("PUT", `/api/workouts/${workoutId}`, workoutBody);
+    const run = runBody(workoutId);
+    await ana.request("POST", "/api/runs", run);
+    await ana.request("POST", "/api/decisions", {
+      workoutId,
+      exerciseId: "supino",
+      loadKg: null,
+      at: "2026-12-02T10:00:00.000Z",
+    });
+
+    expect((await ana.request("DELETE", `/api/workouts/${workoutId}`)).status).toBe(204);
+    expect((await ana.request("DELETE", `/api/workouts/${workoutId}`)).status).toBe(404);
+
+    const data = await dataOf(ana);
+    expect(data.workouts).toEqual([]);
+    expect(data.decidedAt).toEqual({});
+    expect(data.runs).toEqual([run]);
+  });
+
+  it("apaga uma sessão com suas séries", async () => {
+    const workoutId = randomUUID();
+    await ana.request("PUT", `/api/workouts/${workoutId}`, workoutBody);
+    const run = runBody(workoutId);
+    await ana.request("POST", "/api/runs", run);
+
+    expect((await ana.request("DELETE", `/api/runs/${run.id}`)).status).toBe(204);
+    expect((await dataOf(ana)).runs).toEqual([]);
+    expect(await ctx.prisma.runSet.count()).toBe(0);
+    expect((await ana.request("DELETE", `/api/runs/${run.id}`)).status).toBe(404);
+  });
+
+  it("apaga uma medida", async () => {
+    const entry = { id: randomUUID(), type: "waist", date: "2026-11-30", value: 85 };
+    await ana.request("POST", "/api/measurements", entry);
+
+    expect((await ana.request("DELETE", `/api/measurements/${entry.id}`)).status).toBe(204);
+    expect((await dataOf(ana)).measurements).toEqual([]);
+  });
+
+  it("recusa id inválido", async () => {
+    expect((await ana.request("DELETE", "/api/runs/nao-e-uuid")).status).toBe(400);
+  });
+
+  it("um usuário não apaga os dados do outro", async () => {
+    const workoutId = randomUUID();
+    await ana.request("PUT", `/api/workouts/${workoutId}`, workoutBody);
+    const run = runBody(workoutId);
+    await ana.request("POST", "/api/runs", run);
+    const entry = { id: randomUUID(), type: "waist", date: "2026-11-30", value: 85 };
+    await ana.request("POST", "/api/measurements", entry);
+
+    const bia = new Client(ctx.app);
+    await bia.register("Bia", "bia@exemplo.com");
+    expect((await bia.request("DELETE", `/api/workouts/${workoutId}`)).status).toBe(404);
+    expect((await bia.request("DELETE", `/api/runs/${run.id}`)).status).toBe(404);
+    expect((await bia.request("DELETE", `/api/measurements/${entry.id}`)).status).toBe(404);
+
+    const data = await dataOf(ana);
+    expect(data.workouts).toHaveLength(1);
+    expect(data.runs).toHaveLength(1);
+    expect(data.measurements).toHaveLength(1);
+  });
+});

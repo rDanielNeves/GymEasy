@@ -1,8 +1,10 @@
 import { useId, useState } from "react";
 import { formatLoad, type DisplayUnit } from "@gymeasy/shared";
+import { ConfirmDelete } from "./ConfirmDelete.js";
 import { HowTo } from "./HowTo.js";
 import { filterRuns, findExercise } from "../state/selectors.js";
 import { useStore } from "../state/store.js";
+import type { WorkoutRun } from "../state/types.js";
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString("pt-BR", {
@@ -10,6 +12,10 @@ function formatDate(iso: string): string {
     month: "2-digit",
     year: "numeric",
   });
+}
+
+function runLabel(run: WorkoutRun): string {
+  return `a sessão ${run.workoutName} de ${formatDate(run.startedAt)}`;
 }
 
 type PeriodValue = "7" | "30" | "all";
@@ -21,7 +27,7 @@ const PERIOD_DAYS: Readonly<Record<PeriodValue, number | null>> = {
 };
 
 export function History() {
-  const { state, now } = useStore();
+  const { state, dispatch, now } = useStore();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [unit, setUnit] = useState<DisplayUnit>("kg");
   const [query, setQuery] = useState("");
@@ -48,6 +54,15 @@ export function History() {
         <h2>
           {selected.workoutName} em {formatDate(selected.startedAt)}
         </h2>
+        <div className="actions">
+          <ConfirmDelete
+            what={runLabel(selected)}
+            onConfirm={() => {
+              dispatch({ type: "deleteRun", runId: selected.id });
+              setSelectedId(null);
+            }}
+          />
+        </div>
 
         <div className="field">
           <label htmlFor={`${idPrefix}-unit`}>Unidade de exibição</label>
@@ -164,6 +179,12 @@ export function History() {
               >
                 Ver detalhes
               </button>
+              <ConfirmDelete
+                what={runLabel(run)}
+                onConfirm={() => {
+                  dispatch({ type: "deleteRun", runId: run.id });
+                }}
+              />
             </div>
           </li>
         ))}

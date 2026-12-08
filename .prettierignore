@@ -1,0 +1,4 @@
+# Arquivos de ferramentas do editor, fora do projeto.
+.github/modernize/
+# Saída de build da Vercel
+.vercel/

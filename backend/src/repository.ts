@@ -152,6 +152,42 @@ export async function addMeasurement(
 }
 
 /**
+ * Apaga um treino do usuário e as decisões de carga ligadas a ele. As sessões já feitas
+ * continuam no histórico: cada uma guarda o nome do treino.
+ */
+export async function deleteWorkout(
+  prisma: PrismaClient,
+  userId: string,
+  workoutId: string,
+): Promise<SaveResult> {
+  return prisma.$transaction(async (tx) => {
+    const { count } = await tx.workout.deleteMany({ where: { id: workoutId, userId } });
+    if (count === 0) return "not_found";
+    await tx.loadDecision.deleteMany({ where: { userId, workoutId } });
+    return "ok";
+  });
+}
+
+/** Apaga uma sessão do usuário, com exercícios e séries. */
+export async function deleteRun(
+  prisma: PrismaClient,
+  userId: string,
+  runId: string,
+): Promise<SaveResult> {
+  const { count } = await prisma.workoutRun.deleteMany({ where: { id: runId, userId } });
+  return count === 0 ? "not_found" : "ok";
+}
+
+export async function deleteMeasurement(
+  prisma: PrismaClient,
+  userId: string,
+  measurementId: string,
+): Promise<SaveResult> {
+  const { count } = await prisma.measurement.deleteMany({ where: { id: measurementId, userId } });
+  return count === 0 ? "not_found" : "ok";
+}
+
+/**
  * Registra a decisão sobre a sugestão de carga. Com loadKg, a meta do exercício no treino
  * passa a ser essa carga (aceitar ou ajustar); com null, é uma recusa.
  */

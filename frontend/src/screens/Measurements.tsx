@@ -2,6 +2,7 @@ import { useId, useState, type SyntheticEvent } from "react";
 import { MEASUREMENT_RANGES, validateMeasurement, type MeasurementType } from "@gymeasy/shared";
 import { useStore } from "../state/store.js";
 import type { MeasurementEntry } from "../state/types.js";
+import { ConfirmDelete } from "./ConfirmDelete.js";
 import { HowTo } from "./HowTo.js";
 import { LineChart, type ChartPoint } from "./LineChart.js";
 
@@ -174,6 +175,14 @@ export function Measurements() {
               {MEASUREMENT_RANGES[entry.type].unit}
             </span>
             <span className="muted">{formatDate(entry.date)}</span>
+            <div className="actions">
+              <ConfirmDelete
+                what={`a medida de ${LABELS[entry.type].toLowerCase()} de ${formatDate(entry.date)}`}
+                onConfirm={() => {
+                  dispatch({ type: "deleteMeasurement", measurementId: entry.id });
+                }}
+              />
+            </div>
           </li>
         ))}
       </ul>

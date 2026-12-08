@@ -1,5 +1,6 @@
 import { useStore } from "../state/store.js";
 import type { Workout } from "../state/types.js";
+import { ConfirmDelete } from "./ConfirmDelete.js";
 import { HowTo } from "./HowTo.js";
 
 interface WorkoutListProps {
@@ -9,7 +10,7 @@ interface WorkoutListProps {
 }
 
 export function WorkoutList({ onStart, onEdit, onNew }: WorkoutListProps) {
-  const { state } = useStore();
+  const { state, dispatch } = useStore();
 
   const groups = new Map<string, Workout[]>();
   for (const workout of state.workouts) {
@@ -26,6 +27,7 @@ export function WorkoutList({ onStart, onEdit, onNew }: WorkoutListProps) {
           "Os treinos aparecem agrupados pelo grupo muscular.",
           "Toque em Iniciar sessão para registrar um treino.",
           "Toque em Editar para mudar exercícios, séries ou metas.",
+          "Toque em Excluir para apagar um treino que não usa mais.",
         ]}
       />
       <div className="actions">
@@ -64,6 +66,13 @@ export function WorkoutList({ onStart, onEdit, onNew }: WorkoutListProps) {
                   >
                     Editar
                   </button>
+                  <ConfirmDelete
+                    what={workout.name}
+                    detail="As sessões já feitas continuam no histórico."
+                    onConfirm={() => {
+                      dispatch({ type: "deleteWorkout", workoutId: workout.id });
+                    }}
+                  />
                 </div>
               </li>
             ))}

@@ -1,6 +1,7 @@
 import { useId, useState, type SyntheticEvent } from "react";
 import type { UserProfile } from "@gymeasy/shared";
-import { ApiError, type Api } from "../api.js";
+import type { Api } from "../api.js";
+import { friendlyError } from "./messages.js";
 
 interface AuthScreenProps {
   readonly api: Api;
@@ -30,7 +31,7 @@ export function AuthScreen({ api, onSignedIn }: AuthScreenProps) {
         : await api.login(email, password);
       onSignedIn(user);
     } catch (caught) {
-      setError(caught instanceof ApiError ? capitalize(caught.message) : "Algo deu errado.");
+      setError(friendlyError(caught));
       setBusy(false);
     }
   }
@@ -122,11 +123,5 @@ export function AuthScreen({ api, onSignedIn }: AuthScreenProps) {
         </button>
       </p>
     </section>
-  );
-}
-
-function capitalize(text: string): string {
-  return (
-    text.charAt(0).toLocaleUpperCase("pt-BR") + text.slice(1) + (text.endsWith(".") ? "" : ".")
   );
 }

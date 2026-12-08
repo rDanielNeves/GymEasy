@@ -28,6 +28,12 @@ export interface Api {
   saveRun(run: WorkoutRun): Promise<void>;
   addMeasurement(entry: MeasurementEntry): Promise<void>;
   decideLoad(decision: LoadDecisionInput): Promise<void>;
+  deleteWorkout(id: string): Promise<void>;
+  deleteRun(id: string): Promise<void>;
+  deleteMeasurement(id: string): Promise<void>;
+  updateProfile(name: string): Promise<UserProfile>;
+  changePassword(currentPassword: string, newPassword: string): Promise<void>;
+  deleteAccount(password: string): Promise<void>;
 }
 
 type Fetch = typeof fetch;
@@ -75,5 +81,12 @@ export function createApi(fetchFn: Fetch = (...args) => fetch(...args)): Api {
     saveRun: (run) => call("POST", "/runs", run),
     addMeasurement: (entry) => call("POST", "/measurements", entry),
     decideLoad: (decision) => call("POST", "/decisions", decision),
+    deleteWorkout: (id) => call("DELETE", `/workouts/${id}`),
+    deleteRun: (id) => call("DELETE", `/runs/${id}`),
+    deleteMeasurement: (id) => call("DELETE", `/measurements/${id}`),
+    updateProfile: (name) => call("PATCH", "/auth/me", { name }),
+    changePassword: (currentPassword, newPassword) =>
+      call("PUT", "/auth/password", { currentPassword, newPassword }),
+    deleteAccount: (password) => call("DELETE", "/auth/me", { password }),
   };
 }

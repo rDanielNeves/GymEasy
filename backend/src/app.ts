@@ -8,6 +8,9 @@ import { DUMMY_HASH, hashPassword, verifyPassword } from "./password.js";
 import {
   addMeasurement,
   decideLoad,
+  deleteMeasurement,
+  deleteRun,
+  deleteWorkout,
   loadUserData,
   saveRun,
   saveWorkout,
@@ -15,8 +18,11 @@ import {
 } from "./repository.js";
 import {
   decisionSchema,
+  deleteAccountSchema,
   loginSchema,
   measurementSchema,
+  passwordChangeSchema,
+  profileSchema,
   registerSchema,
   runSchema,
   workoutSchema,
@@ -66,6 +72,11 @@ function saveResponse(c: Context, result: SaveResult, created: boolean): Respons
   if (result === "conflict") return c.json({ error: "registro já existe" }, 409);
   return c.body(null, created ? 201 : 204);
 }
+
+const UUID = /^[0-9a-f-]{36}$/i;
+
+/** Rotas sem sessão. As demais, inclusive as de /auth/me e /auth/password, exigem login. */
+const PUBLIC_PATHS = new Set(["/api/auth/register", "/api/auth/login", "/api/auth/logout"]);
 
 export function createApp({ prisma, jwtSecret, secureCookies }: AppOptions) {
   const app = new Hono<Env>().basePath("/api");
@@ -130,7 +141,7 @@ export function createApp({ prisma, jwtSecret, secureCookies }: AppOptions) {
   // ---- Rotas que exigem sessão ----
 
   app.use("*", async (c, next) => {
-    if (c.req.path.startsWith("/api/auth/") && c.req.path !== "/api/auth/me") return next();
+    if (PUBLIC_PATHS.has(c.req.path)) return next();
     const token = getCookie(c as Context, SESSION_COOKIE);
     if (!token) return c.json({ error: "faça login para continuar" }, 401);
     try {
@@ -149,11 +160,76 @@ export function createApp({ prisma, jwtSecret, secureCookies }: AppOptions) {
     return c.json(profile(user));
   });
 
+  app.patch("/auth/me", async (c) => {
+    const parsed = await parseBody(c, profileSchema);
+    if (!parsed.ok) return parsed.response;
+    const { count } = await prisma.user.updateMany({
+      where: { id: c.get("userId") },
+      data: { name: parsed.data.name },
+    });
+    if (count === 0) return c.json({ error: "faça login para continuar" }, 401);
+    const user = await prisma.user.findUniqueOrThrow({ where: { id: c.get("userId") } });
+    return c.json(profile(user));
+  });
+
+  app.put("/auth/password", async (c) => {
+    const parsed = await parseBody(c, passwordChangeSchema);
+    if (!parsed.ok) return parsed.response;
+    const user = await prisma.user.findUnique({ where: { id: c.get("userId") } });
+    if (!user) return c.json({ error: "faça login para continuar" }, 401);
+    if (!(await verifyPassword(parsed.data.currentPassword, user.passwordHash))) {
+      // 400, e não 401: a sessão continua válida, só a senha atual está errada.
+      return c.json({ error: "senha atual incorreta" }, 400);
+    }
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { passwordHash: await hashPassword(parsed.data.newPassword) },
+    });
+    return c.body(null, 204);
+  });
+
+  app.delete("/auth/me", async (c) => {
+    const parsed = await parseBody(c, deleteAccountSchema);
+    if (!parsed.ok) return parsed.response;
+    const user = await prisma.user.findUnique({ where: { id: c.get("userId") } });
+    if (!user) return c.json({ error: "faça login para continuar" }, 401);
+    if (!(await verifyPassword(parsed.data.password, user.passwordHash))) {
+      return c.json({ error: "senha incorreta" }, 400);
+    }
+    // Treinos, sessões, medidas e decisões saem junto (ON DELETE CASCADE).
+    await prisma.user.delete({ where: { id: user.id } });
+    deleteCookie(c, SESSION_COOKIE, { path: "/" });
+    return c.body(null, 204);
+  });
+
   app.get("/data", async (c) => c.json(await loadUserData(prisma, c.get("userId"))));
+
+  /** Rota de exclusão: valida o id e responde 204, ou 404 se não for um registro do usuário. */
+  function deleteRoute(
+    path: string,
+    notFound: string,
+    remove: (userId: string, id: string) => Promise<SaveResult>,
+  ) {
+    app.delete(path, async (c) => {
+      const id = c.req.param("id") ?? "";
+      if (!UUID.test(id)) return c.json({ error: "id inválido" }, 400);
+      const result = await remove(c.get("userId"), id);
+      if (result === "not_found") return c.json({ error: notFound }, 404);
+      return c.body(null, 204);
+    });
+  }
+
+  deleteRoute("/workouts/:id", "treino não encontrado", (userId, id) =>
+    deleteWorkout(prisma, userId, id),
+  );
+  deleteRoute("/runs/:id", "sessão não encontrada", (userId, id) => deleteRun(prisma, userId, id));
+  deleteRoute("/measurements/:id", "medida não encontrada", (userId, id) =>
+    deleteMeasurement(prisma, userId, id),
+  );
 
   app.put("/workouts/:id", async (c) => {
     const workoutId = c.req.param("id");
-    if (!/^[0-9a-f-]{36}$/i.test(workoutId)) return c.json({ error: "id inválido" }, 400);
+    if (!UUID.test(workoutId)) return c.json({ error: "id inválido" }, 400);
     const parsed = await parseBody(c, workoutSchema);
     if (!parsed.ok) return parsed.response;
     const result = await saveWorkout(prisma, c.get("userId"), workoutId, parsed.data);
