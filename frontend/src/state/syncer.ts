@@ -34,6 +34,7 @@ export function createSyncer(api: Api, userId: string, events: SyncEvents): Sync
   let offline = false;
   let running: Promise<void> | null = null;
   let disposed = false;
+  const stopped = () => disposed;
 
   function changed(): void {
     saveOutbox(userId, queue);
@@ -51,10 +52,11 @@ export function createSyncer(api: Api, userId: string, events: SyncEvents): Sync
   }
 
   async function run(): Promise<void> {
-    while (!disposed && queue.length > 0) {
-      const action = queue[0]!;
+    for (;;) {
+      const action = queue[0];
+      if (stopped() || action === undefined) return;
       const { outcome, message } = await send(action);
-      if (disposed) return;
+      if (stopped()) return;
       if (outcome === "retry") {
         offline = true;
         events.onPendingChange(queue.length, offline);
@@ -85,7 +87,7 @@ export function createSyncer(api: Api, userId: string, events: SyncEvents): Sync
 
   return {
     enqueue(action) {
-      if (disposed) return;
+      if (stopped()) return;
       queue.push(action);
       changed();
       void flush();

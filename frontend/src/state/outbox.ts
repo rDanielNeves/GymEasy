@@ -24,10 +24,10 @@ export function classifyFailure(action: Action, error: unknown): SendOutcome {
   return "rejected";
 }
 
-function read<T>(key: string): T | null {
+function read(key: string): unknown {
   try {
     const raw = window.localStorage.getItem(key);
-    return raw === null ? null : (JSON.parse(raw) as T);
+    return raw === null ? null : (JSON.parse(raw) as unknown);
   } catch {
     return null;
   }
@@ -47,7 +47,7 @@ const snapshotKey = (userId: string) => `gymeasy.snapshot.${userId}`;
 const LAST_USER_KEY = "gymeasy.lastUser";
 
 export function loadOutbox(userId: string): Action[] {
-  const value = read<unknown>(outboxKey(userId));
+  const value = read(outboxKey(userId));
   return Array.isArray(value) ? (value as Action[]) : [];
 }
 
@@ -56,7 +56,7 @@ export function saveOutbox(userId: string, actions: readonly Action[]): void {
 }
 
 export function loadSnapshot(userId: string): UserData | null {
-  const value = read<UserData>(snapshotKey(userId));
+  const value = read(snapshotKey(userId)) as UserData | null;
   return value && typeof value === "object" && Array.isArray(value.workouts) ? value : null;
 }
 
@@ -73,7 +73,7 @@ export function rememberUser(user: UserProfile | null): void {
 }
 
 export function loadLastUser(): UserProfile | null {
-  const value = read<UserProfile>(LAST_USER_KEY);
+  const value = read(LAST_USER_KEY) as UserProfile | null;
   return value && typeof value === "object" && typeof value.id === "string" ? value : null;
 }
 

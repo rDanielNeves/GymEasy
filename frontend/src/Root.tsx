@@ -73,7 +73,7 @@ async function resumeSession(api: Api): Promise<Phase> {
 
 function describePending(pending: number, offline: boolean): string | null {
   if (pending === 0) return null;
-  const changes = `${pending} alteraç${pending === 1 ? "ão" : "ões"} aguardando envio`;
+  const changes = `${String(pending)} alteraç${pending === 1 ? "ão" : "ões"} aguardando envio`;
   return offline ? `Sem conexão — ${changes}` : changes;
 }
 
@@ -107,7 +107,9 @@ export function Root({ api }: RootProps) {
 
   const user = phase.name === "ready" ? phase.user : null;
   const latestUser = useRef(user);
-  latestUser.current = user;
+  useEffect(() => {
+    latestUser.current = user;
+  }, [user]);
   const userId = user?.id ?? null;
 
   // Um sincronizador por conta: envia a fila ao entrar, quando a conexão

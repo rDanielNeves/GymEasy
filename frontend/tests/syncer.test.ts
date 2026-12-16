@@ -27,7 +27,9 @@ function events() {
   };
 }
 
-afterEach(() => localStorage.clear());
+afterEach(() => {
+  localStorage.clear();
+});
 
 describe("sincronizador", () => {
   it("envia em ordem e esvazia a fila", async () => {
@@ -40,7 +42,7 @@ describe("sincronizador", () => {
     await syncer.flush();
 
     expect(saveWorkoutMock.mock.invocationCallOrder[0]).toBeLessThan(
-      saveRunMock.mock.invocationCallOrder[0]!,
+      saveRunMock.mock.invocationCallOrder[0] ?? 0,
     );
     expect(syncer.pending()).toBe(0);
     expect(loadOutbox("u-1")).toEqual([]);

@@ -30,7 +30,9 @@ const addMeasurement: Action = { type: "addMeasurement", entry };
 const deleteRun: Action = { type: "deleteRun", runId: "r-1" };
 const saveWorkout: Action = { type: "saveWorkout", workout };
 
-afterEach(() => localStorage.clear());
+afterEach(() => {
+  localStorage.clear();
+});
 
 describe("classifyFailure", () => {
   const cases: [string, Action, unknown, SendOutcome][] = [
