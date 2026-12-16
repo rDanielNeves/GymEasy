@@ -87,3 +87,15 @@ export function applyActions(data: UserData, actions: readonly Action[]): UserDa
     decidedAt: state.decidedAt,
   };
 }
+
+/** Diz se este navegador deixa guardar dados (modo privado pode bloquear). */
+export function storageWorks(): boolean {
+  try {
+    const probe = "gymeasy.probe";
+    window.localStorage.setItem(probe, "1");
+    window.localStorage.removeItem(probe);
+    return true;
+  } catch {
+    return false;
+  }
+}

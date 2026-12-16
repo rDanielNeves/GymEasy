@@ -151,6 +151,25 @@ describe("sincronizador", () => {
     expect(ev.onPendingChange).toHaveBeenCalledTimes(callsBefore);
   });
 
+  it("duas abas não apagam a fila uma da outra", async () => {
+    const offline = fakeApi({
+      addMeasurement: vi.fn<Api["addMeasurement"]>().mockRejectedValue(new ApiError("x", 0)),
+    });
+    const online = fakeApi();
+    const tabA = createSyncer(online, "u-1", events());
+    const tabB = createSyncer(offline, "u-1", events());
+
+    tabB.enqueue(addMeasurement);
+    await tabB.flush();
+    tabA.enqueue(finishRun);
+    await tabA.flush();
+
+    // A fila é uma só no aparelho: a aba com conexão envia também o item da outra.
+    expect(online.addMeasurement).toHaveBeenCalledWith(entry);
+    expect(online.saveRun).toHaveBeenCalledWith(run);
+    expect(loadOutbox("u-1")).toEqual([]);
+  });
+
   it("flush durante outro flush não envia em paralelo", async () => {
     const api = fakeApi();
     const syncer = createSyncer(api, "u-1", events());

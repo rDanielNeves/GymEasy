@@ -8,6 +8,7 @@ import {
   loadSnapshot,
   saveOutbox,
   saveSnapshot,
+  storageWorks,
   type SendOutcome,
 } from "./outbox.js";
 import type { Action } from "./store.js";
@@ -30,15 +31,36 @@ export interface Syncer {
 }
 
 export function createSyncer(api: Api, userId: string, events: SyncEvents): Syncer {
-  const queue: Action[] = loadOutbox(userId);
+  // A fila guardada é a fonte da verdade: outras abas do mesmo aparelho também
+  // gravam nela. Sem armazenamento, a fila vive só na memória desta aba.
+  const persistent = storageWorks();
+  let memory: Action[] = loadOutbox(userId);
   let offline = false;
   let running: Promise<void> | null = null;
   let disposed = false;
   const stopped = () => disposed;
 
-  function changed(): void {
+  function read(): Action[] {
+    return persistent ? loadOutbox(userId) : memory;
+  }
+
+  function write(queue: Action[]): void {
+    memory = queue;
     saveOutbox(userId, queue);
     events.onPendingChange(queue.length, offline);
+  }
+
+  /** Tira a ação da fila; diz se ela ainda estava lá (outra aba pode já ter tirado). */
+  function remove(action: Action): boolean {
+    const queue = read();
+    const key = JSON.stringify(action);
+    const index = queue.findIndex((item) => JSON.stringify(item) === key);
+    if (index === -1) {
+      events.onPendingChange(queue.length, offline);
+      return false;
+    }
+    write([...queue.slice(0, index), ...queue.slice(index + 1)]);
+    return true;
   }
 
   async function send(action: Action): Promise<{ outcome: SendOutcome; message: string }> {
@@ -53,28 +75,27 @@ export function createSyncer(api: Api, userId: string, events: SyncEvents): Sync
 
   async function run(): Promise<void> {
     for (;;) {
-      const action = queue[0];
+      const action = read()[0];
       if (stopped() || action === undefined) return;
       const { outcome, message } = await send(action);
       if (stopped()) return;
       if (outcome === "retry") {
         offline = true;
-        events.onPendingChange(queue.length, offline);
+        events.onPendingChange(read().length, offline);
         return;
       }
       if (outcome === "signedOut") {
         events.onSignedOut();
         return;
       }
-      queue.shift();
       offline = false;
+      if (!remove(action)) continue;
       if (outcome === "sent") {
         const snapshot = loadSnapshot(userId);
         if (snapshot) saveSnapshot(userId, applyActions(snapshot, [action]));
       } else {
         events.onRejected(action, message);
       }
-      changed();
     }
   }
 
@@ -88,12 +109,11 @@ export function createSyncer(api: Api, userId: string, events: SyncEvents): Sync
   return {
     enqueue(action) {
       if (stopped()) return;
-      queue.push(action);
-      changed();
+      write([...read(), action]);
       void flush();
     },
     flush,
-    pending: () => queue.length,
+    pending: () => read().length,
     dispose() {
       disposed = true;
     },
