@@ -82,6 +82,7 @@ export function App({
     case "home":
       content = (
         <Home
+          userId={userId}
           onStart={(workoutId) => {
             setView({ name: "session", workoutId });
           }}

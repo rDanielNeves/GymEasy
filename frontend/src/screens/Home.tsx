@@ -1,3 +1,4 @@
+import { WeeklyGoalCard } from "./WeeklyGoalCard.js";
 import { useStore } from "../state/store.js";
 import { daysBefore, nextSuggestedWorkout, runsSince, volumeByGroup } from "../state/selectors.js";
 import { HowTo } from "./HowTo.js";
@@ -8,10 +9,12 @@ const numberFormat = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 }
 interface HomeProps {
   readonly onStart: (workoutId: string) => void;
   readonly onPlan?: () => void;
+  /** Conta logada; a meta da semana é guardada por pessoa. */
+  readonly userId?: string | null;
 }
 
 /** Painel inicial: resumo dos últimos 7 dias e atalho para o próximo treino. */
-export function Home({ onStart, onPlan }: HomeProps) {
+export function Home({ onStart, onPlan, userId = null }: HomeProps) {
   const { state, now } = useStore();
   const current = now();
   const weekRuns = runsSince(state.runs, daysBefore(current, 7));
@@ -36,6 +39,7 @@ export function Home({ onStart, onPlan }: HomeProps) {
       />
 
       <div className="summary-grid">
+        <WeeklyGoalCard userId={userId} />
         <article className="card">
           <h3>Sessões na semana</h3>
           <p className="big" aria-label={`${String(weekRuns.length)} sessões nos últimos 7 dias`}>
