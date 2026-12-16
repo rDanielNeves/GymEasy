@@ -37,7 +37,7 @@ describe("Minha conta", () => {
 
     expect(await screen.findByText("Nome atualizado.")).toBeInTheDocument();
     expect(screen.getByText("Olá, Ana Paula!")).toBeInTheDocument();
-  });
+  }, 15_000); // digitação letra a letra fica lenta com a suíte inteira em paralelo
 
   it("não envia a troca de senha se a confirmação for diferente", async () => {
     const { user, api } = await openAccount();
