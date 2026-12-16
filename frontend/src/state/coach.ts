@@ -222,3 +222,48 @@ export function coachNotes(
     progress,
   ].filter((note): note is CoachNote => note !== null);
 }
+
+/** Observação → segunda-feira (ISO) em que volta a aparecer, ou `null` para nunca mais. */
+export type Dismissals = Readonly<Record<string, string | null>>;
+
+const MAX_VISIBLE = 3;
+const dismissalsKey = (userId: string | null) => `gymeasy.coach.${userId ?? "local"}`;
+
+export function loadDismissals(userId: string | null): Dismissals {
+  try {
+    const raw = window.localStorage.getItem(dismissalsKey(userId));
+    const value: unknown = raw === null ? null : JSON.parse(raw);
+    return value !== null && typeof value === "object" && !Array.isArray(value)
+      ? (value as Dismissals)
+      : {};
+  } catch {
+    return {};
+  }
+}
+
+/** "Entendi" esconde até a próxima segunda; "Não mostrar de novo" esconde para sempre. */
+export function dismissNote(userId: string | null, id: string, forever: boolean, now: Date): void {
+  const nextWeek = weekStart(now);
+  nextWeek.setDate(nextWeek.getDate() + 7);
+  const next = { ...loadDismissals(userId), [id]: forever ? null : nextWeek.toISOString() };
+  try {
+    window.localStorage.setItem(dismissalsKey(userId), JSON.stringify(next));
+  } catch {
+    // Armazenamento indisponível: a observação volta na próxima abertura.
+  }
+}
+
+/** Tira as observações dispensadas que ainda valem e limita a 3. */
+export function visibleNotes(
+  notes: readonly CoachNote[],
+  dismissals: Dismissals,
+  now: Date,
+): CoachNote[] {
+  return notes
+    .filter((note) => {
+      if (!(note.id in dismissals)) return true;
+      const until = dismissals[note.id];
+      return typeof until === "string" && now.getTime() >= new Date(until).getTime();
+    })
+    .slice(0, MAX_VISIBLE);
+}

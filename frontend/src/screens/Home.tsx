@@ -1,3 +1,4 @@
+import { CoachCard } from "./CoachCard.js";
 import { WeeklyGoalCard } from "./WeeklyGoalCard.js";
 import { useStore } from "../state/store.js";
 import { daysBefore, nextSuggestedWorkout, runsSince, volumeByGroup } from "../state/selectors.js";
@@ -40,6 +41,7 @@ export function Home({ onStart, onPlan, userId = null }: HomeProps) {
 
       <div className="summary-grid">
         <WeeklyGoalCard userId={userId} />
+        <CoachCard userId={userId} />
         <article className="card">
           <h3>Sessões na semana</h3>
           <p className="big" aria-label={`${String(weekRuns.length)} sessões nos últimos 7 dias`}>

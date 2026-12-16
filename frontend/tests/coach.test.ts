@@ -1,7 +1,14 @@
 // @vitest-environment jsdom
 import type { Workout, WorkoutRun } from "@gymeasy/shared";
-import { describe, expect, it } from "vitest";
-import { coachNotes, sessionScore } from "../src/state/coach.js";
+import { afterEach, describe, expect, it } from "vitest";
+import {
+  coachNotes,
+  dismissNote,
+  loadDismissals,
+  sessionScore,
+  visibleNotes,
+  type CoachNote,
+} from "../src/state/coach.js";
 
 // Quarta-feira, 04/03/2026, meio-dia (horário do aparelho).
 const NOW = new Date(2026, 2, 4, 12);
@@ -211,5 +218,38 @@ describe("prioridade", () => {
       session("agachamento", daysAgo(3), [[30, 60]]),
     ];
     expect(ids(runs)).toEqual(["longStreak:geral", "stagnation:supino", "progress:agachamento"]);
+  });
+});
+
+describe("dispensas", () => {
+  afterEach(() => {
+    localStorage.clear();
+  });
+
+  const note = (id: string): CoachNote => ({ id, kind: "stagnation", text: id });
+
+  it("Entendi esconde até a próxima segunda", () => {
+    dismissNote(null, "stagnation:supino", false, new Date(2026, 0, 12, 10));
+    const dismissals = loadDismissals(null);
+    const notes = [note("stagnation:supino")];
+    expect(visibleNotes(notes, dismissals, new Date(2026, 0, 18, 22))).toEqual([]);
+    expect(visibleNotes(notes, dismissals, new Date(2026, 0, 19, 8))).toEqual(notes);
+  });
+
+  it("Não mostrar de novo esconde para sempre", () => {
+    dismissNote(null, "progress:supino", true, new Date(2026, 0, 12, 10));
+    expect(
+      visibleNotes([note("progress:supino")], loadDismissals(null), new Date(2026, 6, 1)),
+    ).toEqual([]);
+  });
+
+  it("JSON quebrado vira nenhuma dispensa", () => {
+    localStorage.setItem("gymeasy.coach.local", "{");
+    expect(loadDismissals(null)).toEqual({});
+  });
+
+  it("mostra no máximo 3", () => {
+    const notes = ["a", "b", "c", "d", "e"].map(note);
+    expect(visibleNotes(notes, {}, NOW)).toHaveLength(3);
   });
 });
