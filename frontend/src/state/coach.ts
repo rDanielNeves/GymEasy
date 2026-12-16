@@ -59,6 +59,8 @@ function historyByExercise(runs: readonly WorkoutRun[]): Map<string, ExerciseSes
   for (const run of runs) {
     const date = new Date(run.startedAt);
     for (const item of run.exercises) {
+      // Exercício pulado (nenhuma série feita) não diz nada sobre força.
+      if (item.sets.length === 0) continue;
       const list = history.get(item.exerciseId) ?? [];
       list.push({
         date,
@@ -130,7 +132,11 @@ function belowTargetNotes(history: Map<string, ExerciseSession[]>, now: Date): C
       return {
         id: `belowTarget:${item.exerciseId}`,
         kind: "belowTarget" as const,
-        text: `${exerciseName(item.exerciseId)}: duas sessões abaixo da meta. Reduza para ${formatLoad(reduced, "kg")} e suba de novo.`,
+        // Com carga pequena, 90% arredondado pode ser a própria meta.
+        text:
+          reduced < item.targetLoadKg
+            ? `${exerciseName(item.exerciseId)}: duas sessões abaixo da meta. Reduza para ${formatLoad(reduced, "kg")} e suba de novo.`
+            : `${exerciseName(item.exerciseId)}: duas sessões abaixo da meta. Reduza um pouco as repetições e suba de novo.`,
       };
     });
 }
@@ -142,7 +148,17 @@ function stagnationNotes(
 ): CoachNote[] {
   const found: { note: CoachNote; sessions: number }[] = [];
   for (const [exerciseId, all] of history) {
-    const sessions = all.filter((session) => session.score > 0);
+    const scored = all.filter((session) => session.score > 0);
+    // Depois de uma pausa longa, recuperar a carga não é estagnação: conta só a
+    // partir da volta.
+    let restart = 0;
+    scored.forEach((session, index) => {
+      const previous = scored[index - 1];
+      if (previous && daysBetween(previous.date, session.date) > STAGNATION_ACTIVE_DAYS) {
+        restart = index;
+      }
+    });
+    const sessions = scored.slice(restart);
     const last = sessions.at(-1);
     if (!last || sessions.length < STAGNATION_MIN_SESSIONS) continue;
     if (daysBetween(last.date, now) > STAGNATION_ACTIVE_DAYS) continue;
@@ -182,9 +198,15 @@ function stagnationNotes(
   return found.sort((a, b) => b.sessions - a.sessions).map((item) => item.note);
 }
 
-function progressNote(history: Map<string, ExerciseSession[]>, now: Date): CoachNote | null {
+function progressNote(
+  history: Map<string, ExerciseSession[]>,
+  now: Date,
+  stagnated: ReadonlySet<string>,
+): CoachNote | null {
   let top: { exerciseId: string; gain: number } | null = null;
   for (const [exerciseId, sessions] of history) {
+    // Não comemora e alerta o mesmo exercício ao mesmo tempo.
+    if (stagnated.has(exerciseId)) continue;
     let before = 0;
     let after = 0;
     for (const session of sessions) {
@@ -213,11 +235,13 @@ export function coachNotes(
 ): CoachNote[] {
   const history = historyByExercise(runs);
   const below = belowTargetNotes(history, now);
-  const progress = progressNote(history, now);
+  const stagnation = stagnationNotes(history, workouts, now);
+  const stagnated = new Set(stagnation.map((note) => note.id.slice("stagnation:".length)));
+  const progress = progressNote(history, now, stagnated);
   return [
     longStreakNote(runs, now),
     ...below.filter((note) => note.kind === "fatigue"),
-    ...stagnationNotes(history, workouts, now),
+    ...stagnation,
     ...below.filter((note) => note.kind === "belowTarget"),
     progress,
   ].filter((note): note is CoachNote => note !== null);

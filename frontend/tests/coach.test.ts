@@ -253,3 +253,42 @@ describe("dispensas", () => {
     expect(visibleNotes(notes, {}, NOW)).toHaveLength(3);
   });
 });
+
+describe("correções da revisão", () => {
+  it("exercício pulado (sem séries) não conta como abaixo da meta", () => {
+    const skipped = [8, 4].map((days) =>
+      session("crucifixo", daysAgo(days), [], { target: [3, 12, 10] }),
+    );
+    expect(ids(skipped)).toEqual([]);
+  });
+
+  it("meta pequena não sugere reduzir para a mesma carga", () => {
+    const below = [8, 4].map((days) =>
+      session("elevacao-lateral", daysAgo(days), [[6, 2]], { target: [3, 12, 2] }),
+    );
+    const text = coachNotes(below, WORKOUTS, NOW).find(
+      (note) => note.id === "belowTarget:elevacao-lateral",
+    )?.text;
+    expect(text).toBeDefined();
+    expect(text).not.toContain("Reduza para 2 kg");
+  });
+
+  it("depois de uma pausa longa, recuperando carga, não é estagnação", () => {
+    const runs = [
+      session("supino", daysAgo(90), [[30, 100]]),
+      session("supino", daysAgo(85), [[30, 100]]),
+      ...scored("supino", [100, 105, 110, 115]),
+    ];
+    expect(ids(runs)).not.toContain("stagnation:supino");
+  });
+
+  it("não comemora evolução de um exercício que está estagnado", () => {
+    const runs = [
+      session("supino", daysAgo(40), [[30, 40]]),
+      ...scored("supino", [110, 110, 110, 110]),
+    ];
+    const found = ids(runs);
+    expect(found).toContain("stagnation:supino");
+    expect(found).not.toContain("progress:supino");
+  });
+});
