@@ -26,3 +26,6 @@ Thumbs.db
 
 # Saída de build da Vercel
 .vercel/
+
+.vercel
+.env*
