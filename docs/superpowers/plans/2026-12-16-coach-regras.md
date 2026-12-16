@@ -32,10 +32,12 @@
 ### Task 1: Regras do coach (funções puras)
 
 **Files:**
+
 - Create: `frontend/src/state/coach.ts`
 - Test: `frontend/tests/coach.test.ts`
 
 **Interfaces:**
+
 - Consumes: `weekStart` (`state/weekly.ts`); `isSessionMet`, `alternativesFor`, `EXERCISE_LIBRARY`, `formatLoad` (`@gymeasy/shared`); `toSessionRecords` não serve (é por treino) — montar os registros por `exerciseId` em todos os treinos.
 - Produces:
   - `type CoachKind = "longStreak" | "fatigue" | "stagnation" | "belowTarget" | "progress"`
@@ -61,11 +63,13 @@
 ### Task 2: Cartão "Seu coach" e dispensas
 
 **Files:**
+
 - Create: `frontend/src/screens/CoachCard.tsx`
 - Modify: `frontend/src/state/coach.ts` (dispensas), `frontend/src/screens/Home.tsx`, `frontend/src/styles.css`
 - Test: `frontend/tests/coach.test.ts` (dispensas), `frontend/tests/coach-card.test.tsx`
 
 **Interfaces:**
+
 - Consumes: `coachNotes`, `CoachNote` (Task 1).
 - Produces:
   - `type Dismissals = Readonly<Record<string, string | null>>` — `id` → ISO da segunda-feira em que volta a aparecer, ou `null` (para sempre).
@@ -86,5 +90,6 @@
 - [ ] **Step 5:** Commit por path: "cartão Seu coach na Início".
 
 ## Fechamento
+
 - `npm run build -w @gymeasy/frontend` → OK.
 - Revisão final da branch por um revisor.

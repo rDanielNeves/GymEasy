@@ -35,10 +35,12 @@
 ### Task 1: Catálogo ampliado e alternativas
 
 **Files:**
+
 - Modify: `shared/src/catalog.ts`
 - Test: `shared/tests/catalog.test.ts`
 
 **Interfaces:**
+
 - Produces: `EXERCISE_LIBRARY` (~60 itens, mesma forma `Exercise`); `MUSCLE_GROUPS: readonly string[]` (os 8 grupos, nessa ordem); `alternativesFor(exerciseId: string, exclude?: readonly string[]): Exercise[]` — mesmo `muscleGroup`, sem o próprio e sem os ids em `exclude`, na ordem do catálogo; id desconhecido → `[]`.
 
 - [ ] **Step 0:** `git switch -c feat/planos-prontos` (a partir de `feat/offline-academia`).
@@ -57,10 +59,12 @@
 ### Task 2: Gerador de plano
 
 **Files:**
+
 - Create: `shared/src/plans.ts` (exportar em `shared/src/index.ts`)
 - Test: `shared/tests/plans.test.ts`
 
 **Interfaces:**
+
 - Consumes: `EXERCISE_LIBRARY` (Task 1), `validateReps`, `validateSetCount` de `limits.ts`.
 - Produces: `type PlanDays = 2 | 3 | 4 | 5`; `buildPlan(days: PlanDays, newId: () => string): Workout[]`.
   Divisões (spec): 2 = superiores / inferiores; 3 = peito+ombros+tríceps / costas+bíceps / pernas+glúteos; 4 = peito+tríceps / costas+bíceps / pernas+glúteos / ombros+abdômen; 5 = peito / costas / pernas+glúteos / ombros+abdômen / bíceps+tríceps.
@@ -75,10 +79,12 @@
 ### Task 3: Meta da semana e sequência (funções puras)
 
 **Files:**
+
 - Create: `frontend/src/state/weekly.ts`
 - Test: `frontend/tests/weekly.test.ts`
 
 **Interfaces:**
+
 - Produces:
   - `weekStart(date: Date): Date` — segunda 00:00 local da semana de `date`.
   - `interface WeeklyProgress { done: number; goal: number; streak: number }`
@@ -99,11 +105,13 @@
 ### Task 4: Tela "Montar plano pronto"
 
 **Files:**
+
 - Create: `frontend/src/screens/PlanBuilder.tsx`
 - Modify: `frontend/src/App.tsx` (view `{ name: "plan" }`, prop `userId?: string`), `frontend/src/Root.tsx` (passa `userId={phase.user.id}`), `frontend/src/screens/WorkoutList.tsx` (botão "Montar plano pronto", prop `onPlan`), `frontend/src/screens/Home.tsx` (sem treinos: chamada "Monte seu plano" com botão, prop `onPlan`), `frontend/src/styles.css`
 - Test: `frontend/tests/plan-builder.test.tsx`
 
 **Interfaces:**
+
 - Consumes: `buildPlan`, `PlanDays` (Task 2); `saveWeeklyGoal` (Task 3).
 - Produces: `PlanBuilder({ userId, onDone }: { userId: string | null; onDone: () => void })`.
 
@@ -123,10 +131,12 @@ Comportamento: pergunta "Quantos dias por semana você treina?" com opções 2, 
 ### Task 5: Cartão "Meta da semana" na Início
 
 **Files:**
+
 - Modify: `frontend/src/screens/Home.tsx` (prop `userId?: string | null`), `frontend/src/App.tsx` (repassa `userId`), `frontend/src/styles.css`
 - Test: `frontend/tests/home.test.tsx`
 
 **Interfaces:**
+
 - Consumes: `weeklyProgress`, `loadWeeklyGoal`, `saveWeeklyGoal` (Task 3).
 
 Cartão novo (o "Sessões na semana" atual fica): título "Meta da semana"; texto `${done} de ${goal} treinos`; `<progress value={done} max={goal}>`; quando `done >= goal`: "Meta cumprida! 💪"; linha `Sequência: ${streak} semana(s) cumprindo a meta` (com `streak` 0: "Cumpra a meta desta semana para começar uma sequência."); botão "Mudar meta" abre um campo numérico (1–7) com "Salvar".
@@ -140,11 +150,13 @@ Cartão novo (o "Sessões na semana" atual fica): título "Meta da semana"; text
 ### Task 6: Trocar exercício (editor e sessão)
 
 **Files:**
+
 - Create: `frontend/src/screens/SwapExercise.tsx`
 - Modify: `frontend/src/screens/WorkoutEditor.tsx`, `frontend/src/screens/WorkoutSession.tsx`, `frontend/src/styles.css`
 - Test: `frontend/tests/swap.test.tsx`
 
 **Interfaces:**
+
 - Consumes: `alternativesFor`, `MUSCLE_GROUPS` (Task 1).
 - Produces: `SwapExercise({ exerciseId, exclude, label, onPick }: { exerciseId: string; exclude: readonly string[]; label: string; onPick: (id: string) => void })` — botão `label` abre lista de botões "Usar ${nome}"; "Fechar" esconde.
 
@@ -161,5 +173,6 @@ Sessão: cada exercício ganha `SwapExercise label="Trocar só hoje"`; a lista d
 - [ ] **Step 5:** Commit por path: "trocar exercício no editor e só hoje na sessão".
 
 ## Fechamento
+
 - `npm run build -w @gymeasy/frontend` → OK.
 - Validação manual em `http://localhost:3000` (servidor da parte 1): montar plano de 3 dias, trocar um exercício no editor, "trocar só hoje" numa sessão, ver a meta subir.

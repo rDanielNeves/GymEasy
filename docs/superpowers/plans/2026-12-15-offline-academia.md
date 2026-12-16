@@ -32,10 +32,12 @@
 ### Task 1: Fila e retrato persistidos (funções puras)
 
 **Files:**
+
 - Create: `frontend/src/state/outbox.ts`
 - Test: `frontend/tests/outbox.test.ts`
 
 **Interfaces:**
+
 - Produces:
   - `type SendOutcome = "sent" | "retry" | "rejected" | "signedOut"`
   - `classifyFailure(action: Action, error: unknown): SendOutcome` — `ApiError` status 0 ou ≥500 → `"retry"`; 401 → `"signedOut"`; 409 em `finishRun`/`addMeasurement` → `"sent"`; 404 em `deleteWorkout`/`deleteRun`/`deleteMeasurement` → `"sent"`; qualquer outro 4xx → `"rejected"`; erro que não é `ApiError` → `"retry"`.
@@ -59,12 +61,15 @@
 ### Task 2: Sincronizador
 
 **Files:**
+
 - Create: `frontend/src/state/syncer.ts`
 - Test: `frontend/tests/syncer.test.ts`
 
 **Interfaces:**
+
 - Consumes: Task 1 (`classifyFailure`, `loadOutbox`, `saveOutbox`, `loadSnapshot`, `saveSnapshot`, `applyActions`); `persistAction` de `state/sync.ts`.
 - Produces:
+
   ```ts
   interface SyncEvents {
     onPendingChange(pending: number, offline: boolean): void;
@@ -72,11 +77,11 @@
     onSignedOut(): void;
   }
   interface Syncer {
-    enqueue(action: Action): void;   // grava na fila e dispara flush
-    flush(): Promise<void>;          // envia em ordem; para no 1º "retry" ou "signedOut"
+    enqueue(action: Action): void; // grava na fila e dispara flush
+    flush(): Promise<void>; // envia em ordem; para no 1º "retry" ou "signedOut"
     pending(): number;
   }
-  function createSyncer(api: Api, userId: string, events: SyncEvents): Syncer
+  function createSyncer(api: Api, userId: string, events: SyncEvents): Syncer;
   ```
   - Em `"sent"`: remove da fila e grava `saveSnapshot(userId, applyActions(snapshot, [action]))` (o retrato = só o que o servidor confirmou).
   - Em `"rejected"`: remove da fila, chama `onRejected(action, error.message)`, continua com a próxima.
@@ -100,14 +105,17 @@
 ### Task 3: Ligar ao app (Root + indicador)
 
 **Files:**
+
 - Modify: `frontend/src/Root.tsx`, `frontend/src/App.tsx`, `frontend/src/styles.css`
 - Test: `frontend/tests/root.test.tsx`
 
 **Interfaces:**
+
 - Consumes: Task 1 e Task 2.
 - Produces: `App` ganha prop opcional `syncStatus?: string | null`, mostrada como `<p role="status" className="sync-status">` logo abaixo do cabeçalho.
 
 Comportamento:
+
 - `resumeSession`: com sucesso → `rememberUser(user)`, `saveSnapshot(user.id, data)` e abre com `applyActions(data, loadOutbox(user.id))`. Em erro de rede (status 0 ou ≥500) **com** `loadLastUser()` e snapshot → abre "ready" com `applyActions(snapshot, loadOutbox(id))`; sem snapshot → fase `"offline"` atual (Review Focus 1). 401 → `signedOut` (como hoje).
 - `handleAction` → `syncer.enqueue(action)`. **Remover** o recarregamento do servidor em falha de rede e a constante `SAVE_FAILED`.
 - `onRejected` → `notice` = `Não foi possível salvar uma alteração: ${message}. Ela foi descartada.` e recarrega do servidor (`enter(user)`), para a tela não mostrar o descartado.
@@ -130,6 +138,7 @@ Comportamento:
 ### Task 4: Instalável (PWA)
 
 **Files:**
+
 - Modify: `frontend/package.json` (+ `package-lock.json`), `frontend/vite.config.ts`, `frontend/index.html`, `frontend/src/main.tsx`
 - Create: `frontend/public/icon.svg`, `frontend/public/icon-192.png`, `frontend/public/icon-512.png`, `frontend/src/pwa.d.ts` se os tipos de `virtual:pwa-register` exigirem
 

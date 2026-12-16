@@ -3,22 +3,26 @@
 Data: 2026-12-16 · Status: desenho aprovado na conversa · Base: branch `feat/planos-prontos`
 
 ## Intenção
+
 Um "coach" que lê o histórico e diz, em poucas linhas, o que fazer para continuar
 evoluindo: avisa estagnação (sugerindo trocas do catálogo), sugere semana leve (deload) e
 comemora evolução. Custo zero e offline: regras calculadas no aparelho, **sem IA paga**.
 
 ## Abordagens
+
 - **A) Regras no aparelho — escolhida** (aprovada): grátis, offline, previsível.
 - B) IA (Claude/GPT) lendo o histórico: paga por uso e não funciona offline; fica como
   etapa futura opcional.
 
 ## O que a pessoa vê
+
 Cartão **"Seu coach"** na Início com até 3 observações, cada uma com "Entendi" (some até a
 próxima semana, volta se continuar valendo) e "Não mostrar de novo" (some para sempre para
 aquele tipo + exercício). Sem dados suficientes: "Registre mais treinos: com 4 sessões de
 um exercício o coach começa a comentar."
 
 ## Regras (por exercício = mesmo `exerciseId` em qualquer treino)
+
 Desempenho de uma sessão = melhor série por **1RM estimado (Epley)**:
 `carga × (1 + reps/30)`; assim sobe com mais carga **ou** mais repetições. Séries com carga
 0 não contam.
@@ -44,14 +48,17 @@ Prioridade (máx. 3): semana leve por tempo → cansaço → estagnações (mais
 primeiro) → abaixo da meta por exercício → evolução.
 
 ## Fora do escopo
+
 IA, conversa/perguntas livres, notificações, aplicar a troca com um toque (a pessoa usa
 "Trocar" no editor), periodização automática.
 
 ## Decisões minhas
+
 - Epley como medida de evolução (padrão de academia, junta carga e repetições).
 - Dispensas guardadas no aparelho (`gymeasy.coach.<userId>`), como a meta da semana.
 - Limites (4 sessões, 21/14 dias, 7 semanas, 5%) são números iniciais; ajustáveis depois.
 
 ## Testes
+
 Unitários para cada regra (inclusive limites e datas), prioridade e limite de 3,
 dispensas (semana/para sempre, JSON quebrado); tela do cartão.

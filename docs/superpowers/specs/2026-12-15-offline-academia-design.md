@@ -3,11 +3,13 @@
 Data: 2026-12-15 · Status: aguardando aprovação
 
 ## Intenção
+
 Hoje só o dono usa o app; família virá depois. Na academia o sinal é ruim, e o app
 não pode perder nem travar um treino por falta de internet. Custo: **zero** (só
 bibliotecas open source; nada de serviço pago).
 
 ## Situação atual (o problema real)
+
 - Toda ação é enviada na hora (`Root.tsx` → `persistAction`). Se o envio falha, o app
   mostra erro e **recarrega do servidor, descartando a mudança** — um treino
   terminado sem sinal é perdido.
@@ -15,6 +17,7 @@ bibliotecas open source; nada de serviço pago).
 - Não há manifest nem service worker: não instala no celular nem abre sem rede.
 
 ## Abordagens consideradas
+
 - **A) Instalável + fila de envio persistida** — escolhida. Reaproveita o envio por
   ação que já existe; mudança pequena/média.
 - B) Banco local completo com sincronização em segundo plano — robusto para vários
@@ -22,6 +25,7 @@ bibliotecas open source; nada de serviço pago).
 - C) Só instalável — não resolve a perda de treino.
 
 ## Design
+
 1. **Fila persistida:** cada ação vai para uma fila salva no aparelho (localStorage)
    antes do envio. Enviada em ordem; sai da fila só após sucesso.
 2. **Falha de rede (sem conexão / 5xx):** a mudança **fica na tela** e na fila; nova
@@ -40,14 +44,17 @@ bibliotecas open source; nada de serviço pago).
    (ex.: sessão de um treino já excluído) é recusa: descarta e avisa.
 
 ## Fora do escopo
+
 Vários aparelhos editando ao mesmo tempo (vale a última alteração), conflitos,
 notificações push, coach, segurança para família.
 
 ## Testes
+
 Unitários da fila (ordem, retry, 4xx, 401, persistência); teste de UI do indicador;
 teste da API reenviando o mesmo treino; teste manual no celular em modo avião.
 
 ## Riscos
+
 - localStorage é limitado (~5 MB); suficiente para a fila e o retrato de um usuário.
 - Cache do service worker pode servir versão antiga após deploy: usar atualização
   automática do plugin.
