@@ -74,6 +74,7 @@ export function createSyncer(api: Api, userId: string, events: SyncEvents): Sync
   }
 
   async function run(): Promise<void> {
+    events.onPendingChange(read().length, offline);
     for (;;) {
       const action = read()[0];
       if (stopped() || action === undefined) return;

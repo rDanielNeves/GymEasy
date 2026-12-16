@@ -146,7 +146,12 @@ describe("acesso à conta", () => {
           fail = reject;
         }),
     );
-    return { addMeasurement, fail: (error: Error) => fail(error) };
+    return {
+      addMeasurement,
+      fail: (error: Error) => {
+        fail(error);
+      },
+    };
   }
 
   async function startTyping(user: ReturnType<typeof userEvent.setup>) {

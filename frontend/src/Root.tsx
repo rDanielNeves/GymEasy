@@ -140,7 +140,6 @@ export function Root({ api }: RootProps) {
       },
     });
     syncer.current = current;
-    setSync({ pending: current.pending(), offline: false });
     const flush = () => {
       void current.flush();
     };
