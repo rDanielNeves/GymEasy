@@ -229,13 +229,26 @@ function SessionBody({ workout, onExit }: SessionBodyProps) {
             <p id={loadHintId} className="hint">
               Carga em kg. Para halteres, informe o valor de cada um.
             </p>
+            {rows.length > 0 ? (
+              <div className="set-head" aria-hidden="true">
+                <span>Série</span>
+                <span>Reps</span>
+                <span>kg</span>
+                <span>Feita</span>
+              </div>
+            ) : null}
             {rows.map((row, index) => {
               const setNumber = String(index + 1);
               return (
                 <div className="set-row" key={setNumber}>
-                  <span className="set-number">Série {setNumber}</span>
+                  <span className="set-number">
+                    <span className="sr-only">Série </span>
+                    {setNumber}
+                  </span>
                   <label>
-                    Repetições da série {setNumber} de {name}
+                    <span className="sr-only">
+                      Repetições da série {setNumber} de {name}
+                    </span>
                     <input
                       type="number"
                       inputMode="numeric"
@@ -247,7 +260,9 @@ function SessionBody({ workout, onExit }: SessionBodyProps) {
                     />
                   </label>
                   <label>
-                    Carga da série {setNumber} de {name} (kg)
+                    <span className="sr-only">
+                      Carga da série {setNumber} de {name} (kg)
+                    </span>
                     <input
                       type="number"
                       inputMode="decimal"
@@ -267,7 +282,9 @@ function SessionBody({ workout, onExit }: SessionBodyProps) {
                         updateRow(item.exerciseId, index, { done: event.target.checked });
                       }}
                     />
-                    Concluída: série {setNumber} de {name}
+                    <span className="sr-only">
+                      Concluída: série {setNumber} de {name}
+                    </span>
                   </label>
                 </div>
               );

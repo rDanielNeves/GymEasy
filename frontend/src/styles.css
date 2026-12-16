@@ -1,5 +1,20 @@
-/* Tema escuro. Cores iguais às de src/web/theme.ts (verificadas em tests/web/theme.test.ts).
-   Layout mobile primeiro; ajustes para telas largas no final. */
+/* Tema escuro. Cores iguais às de src/theme.ts (verificadas em tests/theme.test.ts).
+   Pensado para o celular na academia: uma mão, entre séries. Telas largas no final.
+   Fonte de destaque: Barlow Condensed (licença OFL), números de placar para cargas e títulos. */
+@font-face {
+  font-family: "Barlow Condensed";
+  font-weight: 600;
+  font-display: swap;
+  src: url("/fonts/barlow-condensed-600.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Barlow Condensed";
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/barlow-condensed-700.woff2") format("woff2");
+}
+
 :root {
   --bg: #0a0a0a;
   --surface: #141414;
@@ -13,6 +28,12 @@
   --accent-text: #ffffff;
   --focus: #ff4d47;
 
+  --display: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
+  --radius: 12px;
+  --radius-lg: 18px;
+  --tabbar-height: 4rem;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+
   font-family:
     system-ui,
     -apple-system,
@@ -23,6 +44,7 @@
   color: var(--text);
   background: var(--bg);
   color-scheme: dark;
+  -webkit-text-size-adjust: 100%;
 }
 
 * {
@@ -32,74 +54,122 @@
 body {
   margin: 0;
   background: var(--bg);
+  -webkit-tap-highlight-color: transparent;
 }
 
+/* Tipografia: títulos em condensada, caixa normal; números grandes e tabulares. */
 h1,
 h2,
-h3 {
-  font-weight: 900;
-  letter-spacing: -0.01em;
-  line-height: 1.15;
+h3,
+legend {
+  font-family: var(--display);
+  font-weight: 700;
+  line-height: 1.05;
 }
 
 h1 {
   margin: 0;
-  font-size: 1.6rem;
+  font-size: 1.5rem;
   text-transform: uppercase;
+  letter-spacing: 0.03em;
 }
 
 h2 {
-  margin: 0.75rem 0 0.5rem;
-  font-size: 1.4rem;
-  text-transform: uppercase;
+  margin: 0.5rem 0 1rem;
+  font-size: 2.25rem;
 }
 
 h3 {
-  margin: 0.5rem 0;
-  font-size: 1rem;
+  margin: 0 0 0.35rem;
+  font-size: 1.35rem;
+  font-weight: 600;
 }
 
+p {
+  margin: 0 0 0.5rem;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Cabeçalho compacto: marca à esquerda, conta à direita. */
 .app-header {
-  padding: 1rem;
-  background: var(--surface);
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: calc(0.6rem + env(safe-area-inset-top, 0px)) 1rem 0.6rem;
+  background: rgb(10 10 10 / 0.94);
   border-bottom: 1px solid var(--border);
+  backdrop-filter: blur(10px);
+}
+
+.app-header h1::before {
+  content: "";
+  display: inline-block;
+  width: 0.45rem;
+  height: 1.1rem;
+  margin-right: 0.45rem;
+  vertical-align: -0.1rem;
+  border-radius: 2px;
+  background: var(--accent);
 }
 
 .app-header .muted {
-  margin: 0.25rem 0 0;
+  margin: 0;
   font-size: 0.875rem;
 }
 
-main {
-  padding: 1rem;
-  max-width: 56rem;
-  margin: 0 auto;
-}
-
-nav {
+.account {
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
   gap: 0.5rem;
-  margin-top: 0.75rem;
 }
 
-/* Botões: vermelho de destaque com texto branco (contraste 4,96:1, acima de AA). */
+/* No celular estreito, a saudação dá lugar aos botões. */
+.account > .muted {
+  display: none;
+}
+
+main {
+  width: 100%;
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: 1rem 1rem calc(var(--tabbar-height) + var(--safe-bottom) + 2rem);
+}
+
+/* Botões: vermelho de destaque com texto branco (contraste 4,96:1, acima de AA).
+   Altura mínima de 48px para acertar com o dedo suado. */
 button {
-  min-height: 44px;
-  padding: 0.6rem 1rem;
+  min-height: 48px;
+  padding: 0.6rem 1.1rem;
   border: 1px solid var(--accent);
-  border-radius: 10px;
+  border-radius: var(--radius);
   background: var(--accent);
   color: var(--accent-text);
   font: inherit;
   font-weight: 700;
   cursor: pointer;
+  touch-action: manipulation;
 }
 
 button.secondary {
-  background: transparent;
+  background: var(--surface-raised);
   color: var(--text);
-  border-color: var(--field-border);
+  border-color: var(--border);
 }
 
 button:hover {
@@ -108,7 +178,11 @@ button:hover {
 
 button.secondary:hover {
   filter: none;
-  background: var(--surface-raised);
+  background: #262626;
+}
+
+button:active {
+  transform: translateY(1px);
 }
 
 button:disabled {
@@ -116,9 +190,10 @@ button:disabled {
   cursor: not-allowed;
 }
 
-button[aria-current="page"],
-.nav-button.active {
-  box-shadow: inset 0 -3px 0 var(--text);
+button.small {
+  min-height: 40px;
+  padding: 0.35rem 0.85rem;
+  font-size: 0.875rem;
 }
 
 :focus-visible {
@@ -126,27 +201,89 @@ button[aria-current="page"],
   outline-offset: 2px;
 }
 
+/* Menu principal: barra fixa embaixo, ao alcance do polegar. */
+.tabbar {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 20;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  padding-bottom: var(--safe-bottom);
+  background: rgb(20 20 20 / 0.97);
+  border-top: 1px solid var(--border);
+  backdrop-filter: blur(10px);
+}
+
+.tabbar .nav-button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.15rem;
+  min-height: var(--tabbar-height);
+  padding: 0.4rem 0.25rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.tabbar .nav-button:hover {
+  filter: none;
+  color: var(--text);
+}
+
+.tabbar .nav-button.active {
+  color: var(--text);
+}
+
+.tabbar .nav-button.active::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 30%;
+  right: 30%;
+  height: 3px;
+  border-radius: 0 0 3px 3px;
+  background: var(--accent);
+}
+
+.tabbar .nav-button.active .nav-icon {
+  color: var(--accent);
+}
+
+.tabbar .nav-button:focus-visible {
+  outline-offset: -3px;
+}
+
+/* Campos: 16px de fonte evita o zoom automático do iPhone. */
 input,
 select {
   width: 100%;
-  min-height: 44px;
-  padding: 0.5rem 0.65rem;
+  min-height: 48px;
+  padding: 0.5rem 0.75rem;
   border: 1px solid var(--field-border);
-  border-radius: 8px;
+  border-radius: var(--radius);
   background: var(--field);
   color: var(--text);
   font: inherit;
+  font-size: 1rem;
 }
 
-input[type="checkbox"] {
-  width: 1.25rem;
-  min-height: 1.25rem;
+input[type="checkbox"],
+input[type="radio"] {
+  width: 1.35rem;
+  min-height: 1.35rem;
+  margin: 0;
   accent-color: var(--accent);
 }
 
 label {
   display: block;
-  margin-bottom: 0.25rem;
+  margin-bottom: 0.3rem;
   color: var(--text);
   font-weight: 600;
 }
@@ -158,18 +295,18 @@ figcaption {
 }
 
 .hint {
-  margin: 0.25rem 0 0;
+  margin: 0.3rem 0 0;
   font-size: 0.875rem;
 }
 
 .field {
-  margin-bottom: 0.875rem;
+  margin-bottom: 1rem;
 }
 
 .check {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.6rem;
   margin: 0.5rem 0;
   font-weight: 600;
 }
@@ -183,14 +320,15 @@ figcaption {
   flex-wrap: wrap;
   gap: 0.5rem;
   align-items: center;
-  margin: 0.5rem 0;
+  margin: 0.75rem 0;
 }
 
 /* Pergunta "Excluir…?" na própria linha */
 .confirm {
   width: 100%;
-  padding: 0.5rem 0.75rem;
+  padding: 0.6rem 0.85rem;
   border-left: 3px solid var(--accent);
+  border-radius: 0 var(--radius) var(--radius) 0;
   background: var(--surface-raised);
 }
 
@@ -198,6 +336,7 @@ figcaption {
   margin: 0;
 }
 
+/* Blocos de conteúdo. */
 fieldset,
 .card,
 details.howto,
@@ -208,7 +347,7 @@ form.card {
   margin: 0 0 1rem;
   padding: 1rem;
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
 }
 
@@ -217,16 +356,26 @@ fieldset {
 }
 
 legend {
-  padding: 0 0.35rem;
-  font-size: 1.1rem;
-  font-weight: 900;
-  text-transform: uppercase;
+  float: left;
+  width: 100%;
+  margin: 0 0 0.35rem;
+  padding: 0;
+  font-size: 1.6rem;
+}
+
+legend + * {
+  clear: both;
 }
 
 .card {
   display: grid;
+  align-content: start;
   gap: 0.35rem;
   margin-bottom: 0.75rem;
+}
+
+.card > h3 {
+  margin: 0;
 }
 
 .list {
@@ -236,14 +385,13 @@ legend {
 }
 
 .group h3 {
-  margin: 1.25rem 0 0.5rem;
+  margin: 1.5rem 0 0.6rem;
   color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
 }
 
 /* "Como usar" recolhível */
 details.howto summary {
+  min-height: 2rem;
   cursor: pointer;
   font-weight: 700;
 }
@@ -263,34 +411,120 @@ details.howto li,
   margin-top: 0;
 }
 
-/* Sessão e séries */
+/* Sessão: cada série numa linha, como uma ficha de academia.
+   Série | reps | kg | feita. O toque em "feita" acende a linha. */
+.set-head,
 .set-row {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: 2.25rem minmax(0, 1fr) minmax(0, 1fr) 3rem;
   gap: 0.5rem;
-  padding: 0.75rem 0;
+  align-items: center;
+}
+
+.set-head {
+  margin-top: 0.75rem;
+  padding: 0 0 0.35rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.set-row {
+  padding: 0.4rem 0;
   border-top: 1px solid var(--border);
 }
 
+.set-row label {
+  margin: 0;
+}
+
 .set-number {
+  font-family: var(--display);
+  font-size: 1.5rem;
   font-weight: 700;
+  color: var(--muted);
+  text-align: center;
+}
+
+.set-row input[type="number"] {
+  min-height: 52px;
+  padding: 0.25rem;
+  font-family: var(--display);
+  font-size: 1.6rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
 }
 
 .done {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  justify-content: center;
   margin: 0;
 }
 
-.done input {
-  width: auto;
+.set-row .done input[type="checkbox"] {
+  appearance: none;
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  border: 2px solid var(--field-border);
+  border-radius: 50%;
+  background: var(--field);
+  cursor: pointer;
+}
+
+.set-row .done input[type="checkbox"]:checked {
+  border-color: var(--accent);
+  background: var(--accent)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5 10 17 19 7.5'/%3E%3C/svg%3E")
+    center / 60% no-repeat;
+  animation: set-done 180ms ease-out;
+}
+
+.set-row:has(input[type="checkbox"]:checked) .set-number {
+  color: var(--accent);
+}
+
+.set-row:has(input[type="checkbox"]:checked) input[type="number"] {
+  border-color: var(--border);
+  color: var(--muted);
+}
+
+@keyframes set-done {
+  from {
+    transform: scale(0.8);
+  }
+
+  to {
+    transform: scale(1);
+  }
+}
+
+/* "Finalizar sessão" fica sempre à mão, acima do menu. */
+.session > .actions:last-child {
+  position: sticky;
+  bottom: calc(var(--tabbar-height) + var(--safe-bottom) + 0.5rem);
+  z-index: 5;
+  flex-wrap: nowrap;
+  padding: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: rgb(20 20 20 / 0.96);
+}
+
+.session > .actions:last-child button {
+  flex: 1 1 0;
+  min-width: 0;
+  padding-inline: 0.5rem;
+  font-size: 0.9rem;
 }
 
 .suggestion {
   margin: 0.5rem 0;
   padding: 0.75rem;
-  border-radius: 10px;
+  border-radius: var(--radius);
   background: var(--surface-raised);
   border-left: 4px solid var(--accent);
 }
@@ -301,13 +535,41 @@ details.howto li,
   margin-top: 0.5rem;
 }
 
-/* Timer de descanso */
+/* Timer de descanso: o número é o protagonista. */
+.rest-timer {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: 0.75rem;
+  align-items: center;
+}
+
+.rest-timer > * {
+  grid-column: 1 / -1;
+}
+
+/* Número e botões na mesma linha, para os exercícios aparecerem logo abaixo. */
+.rest-timer > .timer {
+  grid-column: 1;
+}
+
+.rest-timer > .actions {
+  grid-column: 2;
+  grid-row: 2;
+  flex-wrap: nowrap;
+  margin: 0;
+}
+
+.rest-timer > .field {
+  margin: 0.25rem 0 0;
+}
+
 .timer {
-  margin: 0.25rem 0;
-  font-size: 2.75rem;
-  font-weight: 900;
+  margin: 0;
+  font-family: var(--display);
+  font-size: 3.25rem;
+  font-weight: 700;
+  line-height: 1;
   font-variant-numeric: tabular-nums;
-  letter-spacing: 0.02em;
 }
 
 .status {
@@ -316,16 +578,37 @@ details.howto li,
   color: var(--muted);
 }
 
-/* Resumo inicial */
+/* Início: o próximo treino vem primeiro e em destaque. */
 .summary-grid {
   display: grid;
   gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.summary-grid .card {
+  margin: 0;
+}
+
+.next-workout {
+  order: -1;
+  border-color: var(--accent);
+  background: var(--surface-raised);
+}
+
+.next-workout h3 {
+  font-size: 1.6rem;
+}
+
+.next-workout button {
+  width: 100%;
 }
 
 .big {
   margin: 0;
-  font-size: 2.75rem;
-  font-weight: 900;
+  font-family: var(--display);
+  font-size: 3.5rem;
+  font-weight: 700;
+  line-height: 1;
   font-variant-numeric: tabular-nums;
 }
 
@@ -333,8 +616,9 @@ details.howto li,
   display: flex;
   justify-content: space-between;
   gap: 0.5rem;
-  padding: 0.3rem 0;
+  padding: 0.35rem 0;
   border-bottom: 1px solid var(--border);
+  font-variant-numeric: tabular-nums;
 }
 
 .filters {
@@ -347,7 +631,7 @@ details.howto li,
   width: 100%;
   height: auto;
   background: var(--field);
-  border-radius: 8px;
+  border-radius: var(--radius);
 }
 
 .chart-line {
@@ -372,7 +656,7 @@ figure.chart {
 .error {
   margin-bottom: 1rem;
   padding: 0.75rem;
-  border-radius: 10px;
+  border-radius: var(--radius);
   background: #2a0b0a;
   border: 1px solid var(--accent);
   color: #ffffff;
@@ -381,7 +665,7 @@ figure.chart {
 .success {
   margin: 0 0 1rem;
   padding: 0.75rem;
-  border-radius: 10px;
+  border-radius: var(--radius);
   border-left: 3px solid var(--text);
   background: var(--surface-raised);
   color: var(--text);
@@ -391,9 +675,16 @@ figure.chart {
   border-color: var(--accent);
 }
 
+/* Tabelas largas rolam de lado em vez de estourar a tela. */
+.exercise:has(> table),
+.card:has(> table) {
+  overflow-x: auto;
+}
+
 table {
   width: 100%;
   border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
 }
 
 caption {
@@ -407,46 +698,7 @@ td {
   padding: 0.5rem;
   border-bottom: 1px solid var(--border);
   text-align: left;
-}
-
-@media (min-width: 40rem) {
-  .set-row {
-    grid-template-columns: 6rem 1fr 1fr 1.5fr;
-    align-items: end;
-  }
-
-  .adjust-form {
-    grid-template-columns: 1fr auto auto;
-    align-items: end;
-  }
-
-  .summary-grid {
-    grid-template-columns: repeat(3, 1fr);
-  }
-
-  .filters {
-    grid-template-columns: 2fr 1fr;
-    gap: 0.75rem;
-  }
-
-  .charts {
-    grid-template-columns: 1fr 1fr;
-  }
-}
-
-/* Conta e acesso */
-.account {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  margin-top: 0.25rem;
-}
-
-button.small {
-  min-height: 36px;
-  padding: 0.3rem 0.8rem;
-  font-size: 0.875rem;
+  white-space: nowrap;
 }
 
 .notice {
@@ -463,22 +715,30 @@ button.small {
 
 .sync-status {
   margin: 0 0 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius);
+  background: var(--surface-raised);
   font-size: 0.875rem;
   color: var(--muted);
 }
 
+/* Entrar e criar conta: a frase da marca é o título. */
 .auth {
   max-width: 26rem;
-  margin: 1rem auto;
+  margin: 1.5rem auto;
 }
 
 .auth-tagline {
-  margin: 0;
-  color: var(--focus);
-  font-weight: 900;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  font-size: 0.8rem;
+  margin: 0 0 1.25rem;
+  font-family: var(--display);
+  font-size: 2.6rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.auth h2 {
+  margin: 0 0 0.25rem;
+  font-size: 1.6rem;
 }
 
 .auth form button[type="submit"] {
@@ -488,6 +748,7 @@ button.small {
 
 .auth-switch {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
@@ -497,8 +758,9 @@ button.small {
 .plan-days label {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  margin: 0.35rem 0;
+  gap: 0.6rem;
+  min-height: 44px;
+  margin: 0.15rem 0;
 }
 
 .plan-preview {
@@ -513,10 +775,29 @@ button.small {
   padding-left: 1.1rem;
 }
 
+/* Meta da semana: barra própria, sem o visual padrão do navegador. */
 .weekly-goal progress {
   width: 100%;
   height: 0.6rem;
-  accent-color: var(--accent);
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  background: var(--surface-raised);
+  overflow: hidden;
+}
+
+.weekly-goal progress::-webkit-progress-bar {
+  background: var(--surface-raised);
+}
+
+.weekly-goal progress::-webkit-progress-value {
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+.weekly-goal progress::-moz-progress-bar {
+  border-radius: 999px;
+  background: var(--accent);
 }
 
 .goal-edit {
@@ -555,6 +836,11 @@ button.small {
   list-style: none;
 }
 
+.coach-notes li {
+  padding-left: 0.75rem;
+  border-left: 3px solid var(--accent);
+}
+
 .coach-notes p {
   margin: 0 0 0.4rem;
 }
@@ -563,4 +849,97 @@ button.small {
   display: flex;
   flex-wrap: wrap;
   gap: 0.4rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  button:active {
+    transform: none;
+  }
+}
+
+/* Celular maior e tablet */
+@media (min-width: 30rem) {
+  .account > .muted {
+    display: inline;
+  }
+
+  .summary-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .next-workout {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 40rem) {
+  .adjust-form {
+    grid-template-columns: 1fr auto auto;
+    align-items: end;
+  }
+
+  .filters {
+    grid-template-columns: 2fr 1fr;
+    gap: 0.75rem;
+  }
+
+  .charts {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .set-head,
+  .set-row {
+    grid-template-columns: 3rem minmax(0, 10rem) minmax(0, 10rem) 3.5rem;
+  }
+}
+
+/* Computador: o menu vira uma coluna à esquerda. */
+@media (min-width: 64rem) {
+  body {
+    padding-left: 6.5rem;
+  }
+
+  .tabbar {
+    inset: 0 auto 0 0;
+    width: 6.5rem;
+    grid-template-columns: 1fr;
+    grid-auto-rows: 4.75rem;
+    align-content: start;
+    padding: 4.5rem 0 0;
+    border-top: 0;
+    border-right: 1px solid var(--border);
+  }
+
+  .tabbar .nav-button.active::before {
+    inset: 25% auto 25% 0;
+    width: 3px;
+    height: auto;
+    border-radius: 0 3px 3px 0;
+  }
+
+  main {
+    padding-bottom: 3rem;
+  }
+
+  .session > .actions:last-child {
+    bottom: 1rem;
+  }
+}
+
+/* Dicas de cada exercício: menores, porque o cabeçalho das colunas já orienta. */
+fieldset.exercise .hint {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+
+.rest-timer > .actions button {
+  padding-inline: 0.85rem;
 }

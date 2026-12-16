@@ -67,7 +67,7 @@ export function Home({ onStart, onPlan, userId = null }: HomeProps) {
           <p className="hint">Soma de repetições × carga das séries concluídas.</p>
         </article>
 
-        <article className="card">
+        <article className="card next-workout">
           <h3>Próximo treino sugerido</h3>
           {next === null ? (
             <>

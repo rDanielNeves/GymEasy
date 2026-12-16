@@ -27,6 +27,34 @@ const NAV_ITEMS: readonly { readonly view: View["name"]; readonly label: string 
   { view: "history", label: "Histórico" },
 ];
 
+/** Traços dos ícones do menu (24×24, só contorno). */
+const NAV_ICON_PATHS: Partial<Record<View["name"], string>> = {
+  home: "M4 11 12 4l8 7M6 9.5V20h4.5v-5.5h3V20H18V9.5",
+  list: "M2.5 9.5v5M5.5 7v10M18.5 7v10M21.5 9.5v5M5.5 12h13",
+  measurements: "M3 16.5 16.5 3l4.5 4.5L7.5 21ZM7.5 12l2 2M10.5 9l2 2M13.5 6l2 2",
+  history: "M12 7v5l3.5 2M3.5 12a8.5 8.5 0 1 0 2.5-6M3 4v4h4",
+};
+
+function NavIcon({ view }: { readonly view: View["name"] }) {
+  return (
+    <svg
+      className="nav-icon"
+      viewBox="0 0 24 24"
+      width="24"
+      height="24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d={NAV_ICON_PATHS[view]} />
+    </svg>
+  );
+}
+
 interface AppProps {
   /** Nome de quem está logado; sem ele o cabeçalho não mostra a conta. */
   readonly userName?: string;
@@ -183,24 +211,6 @@ export function App({
             ) : null}
           </div>
         ) : null}
-        <nav aria-label="Principal">
-          {NAV_ITEMS.map((item) => {
-            const active = activeName === item.view;
-            return (
-              <button
-                key={item.view}
-                type="button"
-                className={active ? "nav-button active" : "nav-button secondary"}
-                aria-current={active ? "page" : undefined}
-                onClick={() => {
-                  goTo(item.view);
-                }}
-              >
-                {item.label}
-              </button>
-            );
-          })}
-        </nav>
       </header>
       <main>
         {syncStatus ? (
@@ -220,6 +230,25 @@ export function App({
         ) : null}
         {content}
       </main>
+      <nav aria-label="Principal" className="tabbar">
+        {NAV_ITEMS.map((item) => {
+          const active = activeName === item.view;
+          return (
+            <button
+              key={item.view}
+              type="button"
+              className={active ? "nav-button active" : "nav-button"}
+              aria-current={active ? "page" : undefined}
+              onClick={() => {
+                goTo(item.view);
+              }}
+            >
+              <NavIcon view={item.view} />
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
+      </nav>
     </>
   );
 }

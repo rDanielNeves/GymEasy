@@ -44,7 +44,7 @@ export function CoachCard({ userId }: CoachCardProps) {
                 </button>
                 <button
                   type="button"
-                  className="small"
+                  className="secondary small"
                   onClick={() => {
                     dismiss(note.id, true);
                   }}
