@@ -1,0 +1,64 @@
+import { describe, expect, it } from "vitest";
+import { alternativesFor, EXERCISE_LIBRARY, MUSCLE_GROUPS } from "../src/catalog.js";
+
+describe("catálogo de exercícios", () => {
+  it("tem ids únicos e pelo menos 55 exercícios", () => {
+    const ids = EXERCISE_LIBRARY.map((exercise) => exercise.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(EXERCISE_LIBRARY.length).toBeGreaterThanOrEqual(55);
+  });
+
+  it("mantém os 6 exercícios originais (histórico)", () => {
+    const original: Record<string, string> = {
+      supino: "Supino reto",
+      crucifixo: "Crucifixo",
+      remada: "Remada curvada",
+      agachamento: "Agachamento livre",
+      "leg-press": "Leg press",
+      rosca: "Rosca direta com halteres",
+    };
+    for (const [id, name] of Object.entries(original)) {
+      expect(EXERCISE_LIBRARY.find((exercise) => exercise.id === id)?.name).toBe(name);
+    }
+  });
+
+  it("cada grupo tem de 5 a 8 exercícios e todo exercício está num grupo", () => {
+    expect(MUSCLE_GROUPS).toEqual([
+      "Peito",
+      "Costas",
+      "Pernas",
+      "Glúteos",
+      "Ombros",
+      "Bíceps",
+      "Tríceps",
+      "Abdômen",
+    ]);
+    for (const group of MUSCLE_GROUPS) {
+      const count = EXERCISE_LIBRARY.filter((exercise) => exercise.muscleGroup === group).length;
+      expect(count, group).toBeGreaterThanOrEqual(5);
+      expect(count, group).toBeLessThanOrEqual(8);
+    }
+    for (const exercise of EXERCISE_LIBRARY) {
+      expect(MUSCLE_GROUPS).toContain(exercise.muscleGroup);
+    }
+  });
+});
+
+describe("alternativesFor", () => {
+  it("devolve exercícios do mesmo grupo, sem o próprio", () => {
+    const alternatives = alternativesFor("supino");
+    expect(alternatives.length).toBeGreaterThanOrEqual(4);
+    expect(alternatives.every((exercise) => exercise.muscleGroup === "Peito")).toBe(true);
+    expect(alternatives.map((exercise) => exercise.id)).not.toContain("supino");
+  });
+
+  it("exclui os ids pedidos", () => {
+    expect(alternativesFor("supino", ["crucifixo"]).map((exercise) => exercise.id)).not.toContain(
+      "crucifixo",
+    );
+  });
+
+  it("id desconhecido não tem alternativas", () => {
+    expect(alternativesFor("nao-existe")).toEqual([]);
+  });
+});
