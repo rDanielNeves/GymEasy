@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { render, screen, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { ApiError } from "../src/api.js";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError, type Api } from "../src/api.js";
 import { Root } from "../src/Root.js";
 import { ANA, EMPTY_DATA, fakeApi } from "./fake-api.js";
 
@@ -74,22 +74,80 @@ describe("acesso à conta", () => {
     expect(await screen.findByRole("heading", { name: "Entrar" })).toBeInTheDocument();
   });
 
-  it("se salvar falhar, avisa e volta ao que está salvo", async () => {
+  async function addWeight(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(await screen.findByRole("button", { name: "Medidas" }));
+    await user.type(screen.getByLabelText("Valor (kg)"), "80.5");
+    await user.click(screen.getByRole("button", { name: /salvar/i }));
+  }
+
+  it("sem rede ao salvar, mantém a medida na tela e mostra pendente", async () => {
     const user = userEvent.setup();
     const api = fakeApi({
       me: () => Promise.resolve(ANA),
-      addMeasurement: () => Promise.reject(new ApiError("erro interno", 500)),
+      addMeasurement: vi.fn<Api["addMeasurement"]>().mockRejectedValue(new ApiError("x", 0)),
     });
     render(<Root api={api} />);
+    await addWeight(user);
 
-    await user.click(await screen.findByRole("button", { name: "Medidas" }));
-    await user.type(screen.getByLabelText("Valor (kg)"), "80");
-    await user.click(screen.getByRole("button", { name: /salvar/i }));
+    expect(await screen.findByText(/1 alteração aguardando envio/)).toHaveAttribute(
+      "role",
+      "status",
+    );
+    expect(screen.getByText("80,5 kg")).toBeInTheDocument();
+    expect(api.loadData).toHaveBeenCalledTimes(1);
+  });
 
-    expect(await screen.findByText(/Não conseguimos salvar/)).toBeInTheDocument();
+  it("envia quando a conexão volta", async () => {
+    const user = userEvent.setup();
+    const addMeasurement = vi
+      .fn<Api["addMeasurement"]>()
+      .mockRejectedValueOnce(new ApiError("x", 0))
+      .mockResolvedValue(undefined);
+    const api = fakeApi({ me: () => Promise.resolve(ANA), addMeasurement });
+    render(<Root api={api} />);
+    await addWeight(user);
+    await screen.findByText(/aguardando envio/);
+
+    window.dispatchEvent(new Event("online"));
+
+    await waitFor(() => {
+      expect(screen.queryByText(/aguardando envio/)).not.toBeInTheDocument();
+    });
+    expect(addMeasurement).toHaveBeenCalledTimes(2);
+  });
+
+  it("recusa do servidor avisa e volta ao que está salvo", async () => {
+    const user = userEvent.setup();
+    const api = fakeApi({
+      me: () => Promise.resolve(ANA),
+      addMeasurement: () => Promise.reject(new ApiError("valor fora da faixa", 400)),
+    });
+    render(<Root api={api} />);
+    await addWeight(user);
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("valor fora da faixa");
+    expect(alert).toHaveTextContent("Ela foi descartada");
     await waitFor(() => {
       expect(api.loadData).toHaveBeenCalledTimes(2);
     });
+  });
+
+  it("abre sem internet com os últimos dados", async () => {
+    const online = fakeApi({
+      me: () => Promise.resolve(ANA),
+      loadData: () =>
+        Promise.resolve({
+          ...EMPTY_DATA,
+          workouts: [{ id: "w-1", name: "Treino da Ana", muscleGroup: "Peito", exercises: [] }],
+        }),
+    });
+    const first = render(<Root api={online} />);
+    expect(await screen.findByText("Treino da Ana")).toBeInTheDocument();
+    first.unmount();
+
+    render(<Root api={fakeApi({ me: () => Promise.reject(new ApiError("Sem conexão.", 0)) })} />);
+    expect(await screen.findByText("Treino da Ana")).toBeInTheDocument();
   });
 
   it("sem servidor, oferece tentar de novo", async () => {

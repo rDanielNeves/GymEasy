@@ -461,6 +461,12 @@ button.small {
   margin: 0;
 }
 
+.sync-status {
+  margin: 0 0 0.75rem;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
 .auth {
   max-width: 26rem;
   margin: 1rem auto;

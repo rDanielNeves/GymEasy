@@ -32,11 +32,20 @@ interface AppProps {
   /** Aviso geral, como falha ao salvar. */
   readonly notice?: string | null;
   readonly onDismissNotice?: () => void;
+  /** Situação do envio das alterações, como "1 alteração aguardando envio". */
+  readonly syncStatus?: string | null;
   /** Tela "Minha conta"; sem ela o cabeçalho não mostra o botão. */
   readonly account?: ReactNode;
 }
 
-export function App({ userName, onLogout, notice, onDismissNotice, account }: AppProps = {}) {
+export function App({
+  userName,
+  onLogout,
+  notice,
+  onDismissNotice,
+  account,
+  syncStatus,
+}: AppProps = {}) {
   const { state } = useStore();
   const [view, setView] = useState<View>({ name: "home" });
   const [onboarding, setOnboarding] = useState(() => !hasSeenOnboarding());
@@ -172,6 +181,11 @@ export function App({ userName, onLogout, notice, onDismissNotice, account }: Ap
         </nav>
       </header>
       <main>
+        {syncStatus ? (
+          <p role="status" className="sync-status">
+            {syncStatus}
+          </p>
+        ) : null}
         {notice ? (
           <div role="alert" className="error notice">
             <p>{notice}</p>

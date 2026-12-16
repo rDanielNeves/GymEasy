@@ -25,12 +25,15 @@ export interface Syncer {
   /** Envia em ordem; para na primeira falha de rede ou sessão expirada. */
   flush(): Promise<void>;
   pending(): number;
+  /** Para de enviar e de gravar a fila; outro sincronizador assume. */
+  dispose(): void;
 }
 
 export function createSyncer(api: Api, userId: string, events: SyncEvents): Syncer {
   const queue: Action[] = loadOutbox(userId);
   let offline = false;
   let running: Promise<void> | null = null;
+  let disposed = false;
 
   function changed(): void {
     saveOutbox(userId, queue);
@@ -48,9 +51,10 @@ export function createSyncer(api: Api, userId: string, events: SyncEvents): Sync
   }
 
   async function run(): Promise<void> {
-    while (queue.length > 0) {
+    while (!disposed && queue.length > 0) {
       const action = queue[0]!;
       const { outcome, message } = await send(action);
+      if (disposed) return;
       if (outcome === "retry") {
         offline = true;
         events.onPendingChange(queue.length, offline);
@@ -81,11 +85,15 @@ export function createSyncer(api: Api, userId: string, events: SyncEvents): Sync
 
   return {
     enqueue(action) {
+      if (disposed) return;
       queue.push(action);
       changed();
       void flush();
     },
     flush,
     pending: () => queue.length,
+    dispose() {
+      disposed = true;
+    },
   };
 }

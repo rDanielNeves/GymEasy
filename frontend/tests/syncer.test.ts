@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError, type Api } from "../src/api.js";
-import { loadOutbox, loadSnapshot, saveSnapshot } from "../src/state/outbox.js";
+import { loadOutbox, loadSnapshot, saveOutbox, saveSnapshot } from "../src/state/outbox.js";
 import type { Action } from "../src/state/store.js";
 import { createSyncer, type SyncEvents } from "../src/state/syncer.js";
 import { EMPTY_DATA, fakeApi } from "./fake-api.js";
@@ -121,6 +121,32 @@ describe("sincronizador", () => {
     await syncer.flush();
 
     expect(createSyncer(api, "u-1", events()).pending()).toBe(1);
+  });
+
+  it("depois de descartado, não envia nem grava a fila", async () => {
+    let release!: () => void;
+    const saveRunMock = vi.fn<Api["saveRun"]>(
+      () =>
+        new Promise<void>((resolve) => {
+          release = resolve;
+        }),
+    );
+    const api = fakeApi({ saveRun: saveRunMock });
+    const ev = events();
+    const old = createSyncer(api, "u-1", ev);
+    old.enqueue(finishRun);
+    old.enqueue(addMeasurement);
+    old.dispose();
+    // Outro sincronizador (o atual) passou a cuidar da fila guardada.
+    saveOutbox("u-1", [saveWorkout]);
+    const callsBefore = ev.onPendingChange.mock.calls.length;
+
+    release();
+    await old.flush();
+
+    expect(api.addMeasurement).not.toHaveBeenCalled();
+    expect(loadOutbox("u-1")).toEqual([saveWorkout]);
+    expect(ev.onPendingChange).toHaveBeenCalledTimes(callsBefore);
   });
 
   it("flush durante outro flush não envia em paralelo", async () => {

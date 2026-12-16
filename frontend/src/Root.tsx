@@ -4,8 +4,18 @@ import { ApiError, type Api } from "./api.js";
 import { App } from "./App.js";
 import { AccountScreen } from "./screens/AccountScreen.js";
 import { AuthScreen } from "./screens/AuthScreen.js";
+import {
+  applyActions,
+  clearSnapshot,
+  loadLastUser,
+  loadOutbox,
+  loadSnapshot,
+  rememberUser,
+  saveOutbox,
+  saveSnapshot,
+} from "./state/outbox.js";
 import { StoreProvider, type Action } from "./state/store.js";
-import { persistAction } from "./state/sync.js";
+import { createSyncer, type Syncer } from "./state/syncer.js";
 
 type Phase =
   | { readonly name: "loading" }
@@ -22,13 +32,24 @@ interface RootProps {
   readonly api: Api;
 }
 
-const SAVE_FAILED =
-  "Não conseguimos salvar sua última alteração. Mostramos de novo o que está salvo na sua conta.";
-
 type Ready = Extract<Phase, { name: "ready" }>;
 
+const RETRY_EVERY_MS = 30_000;
+
+/** Dados na tela: o que o servidor confirmou mais o que ainda aguarda envio. */
+function withPending(userId: string, data: UserData): UserData {
+  return applyActions(data, loadOutbox(userId));
+}
+
 async function openAccount(api: Api, user: UserProfile, version: number): Promise<Ready> {
-  return { name: "ready", user, data: await api.loadData(), version };
+  const data = await api.loadData();
+  rememberUser(user);
+  saveSnapshot(user.id, data);
+  return { name: "ready", user, data: withPending(user.id, data), version };
+}
+
+function isNetworkFailure(error: unknown): boolean {
+  return error instanceof ApiError && (error.status === 0 || error.status >= 500);
 }
 
 /** Descobre se há sessão e, se houver, carrega os dados da conta. */
@@ -38,16 +59,30 @@ async function resumeSession(api: Api): Promise<Phase> {
     return user ? await openAccount(api, user, 0) : { name: "signedOut" };
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) return { name: "signedOut" };
+    if (isNetworkFailure(error)) {
+      // Sem internet: abre com o último retrato guardado neste aparelho.
+      const user = loadLastUser();
+      const snapshot = user ? loadSnapshot(user.id) : null;
+      if (user && snapshot) {
+        return { name: "ready", user, data: withPending(user.id, snapshot), version: 0 };
+      }
+    }
     return { name: "offline", message: error instanceof Error ? error.message : "" };
   }
+}
+
+function describePending(pending: number, offline: boolean): string | null {
+  if (pending === 0) return null;
+  const changes = `${pending} alteraç${pending === 1 ? "ão" : "ões"} aguardando envio`;
+  return offline ? `Sem conexão — ${changes}` : changes;
 }
 
 /** Decide entre a tela de acesso e o app, e liga o app ao servidor. */
 export function Root({ api }: RootProps) {
   const [phase, setPhase] = useState<Phase>({ name: "loading" });
-  const [saveError, setSaveError] = useState<string | null>(null);
-  // Gravações vão em fila, na ordem das ações (ex.: o treino antes da sessão feita nele).
-  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const [notice, setNotice] = useState<string | null>(null);
+  const [sync, setSync] = useState({ pending: 0, offline: false });
+  const syncer = useRef<Syncer | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -59,36 +94,85 @@ export function Root({ api }: RootProps) {
     };
   }, [api]);
 
-  const version = phase.name === "ready" ? phase.version : 0;
   const enter = useCallback(
     async (user: UserProfile) => {
-      setPhase(await openAccount(api, user, version + 1));
+      const next = await openAccount(api, user, 0);
+      setPhase((previous) => ({
+        ...next,
+        version: (previous.name === "ready" ? previous.version : 0) + 1,
+      }));
     },
-    [api, version],
+    [api],
   );
+
+  const user = phase.name === "ready" ? phase.user : null;
+  const latestUser = useRef(user);
+  latestUser.current = user;
+  const userId = user?.id ?? null;
+
+  // Um sincronizador por conta: envia a fila ao entrar, quando a conexão
+  // volta e de tempos em tempos.
+  useEffect(() => {
+    if (!userId) return;
+    const current = createSyncer(api, userId, {
+      onPendingChange(pending, offline) {
+        setSync({ pending, offline });
+      },
+      onRejected(_action, message) {
+        setNotice(`Não foi possível salvar uma alteração: ${message}. Ela foi descartada.`);
+        // Volta ao que está salvo, para a tela não mostrar o que foi descartado.
+        const signedIn = latestUser.current;
+        if (signedIn) void enter(signedIn).catch(() => undefined);
+      },
+      onSignedOut() {
+        // A fila fica guardada e é enviada depois do login.
+        setPhase({ name: "signedOut" });
+      },
+    });
+    syncer.current = current;
+    setSync({ pending: current.pending(), offline: false });
+    const flush = () => {
+      void current.flush();
+    };
+    flush();
+    window.addEventListener("online", flush);
+    const timer = window.setInterval(flush, RETRY_EVERY_MS);
+    return () => {
+      current.dispose();
+      window.removeEventListener("online", flush);
+      window.clearInterval(timer);
+      if (syncer.current === current) syncer.current = null;
+      setSync({ pending: 0, offline: false });
+    };
+  }, [api, userId, enter]);
 
   function retry() {
     setPhase({ name: "loading" });
     void resumeSession(api).then(setPhase);
   }
 
-  const user = phase.name === "ready" ? phase.user : null;
   const handleAction = useCallback(
     (action: Action) => {
-      queue.current = queue.current
-        .then(() => persistAction(api, action))
-        .catch(async () => {
-          setSaveError(SAVE_FAILED);
-          // Volta ao que está salvo, para a tela não mostrar algo que não foi gravado.
-          if (user) await enter(user).catch(() => undefined);
-        });
+      if (syncer.current) {
+        syncer.current.enqueue(action);
+      } else if (userId) {
+        // Ainda sem sincronizador: guarda para o próximo envio.
+        saveOutbox(userId, [...loadOutbox(userId), action]);
+      }
     },
-    [api, enter, user],
+    [userId],
   );
+
+  function forget(signedOutUser: UserProfile) {
+    rememberUser(null);
+    clearSnapshot(signedOutUser.id);
+  }
 
   async function logout() {
     await api.logout().catch(() => undefined);
-    setSaveError(null);
+    // A fila fica: é enviada quando esta conta entrar de novo.
+    if (user) forget(user);
+    setNotice(null);
     setPhase({ name: "signedOut" });
   }
 
@@ -141,20 +225,25 @@ export function Root({ api }: RootProps) {
                 api={api}
                 user={phase.user}
                 onUserChange={(updated) => {
+                  rememberUser(updated);
                   setPhase({ ...phase, user: updated });
                 }}
                 onDeleted={() => {
-                  setSaveError(null);
+                  // Conta excluída: nada dela fica neste aparelho.
+                  forget(phase.user);
+                  saveOutbox(phase.user.id, []);
+                  setNotice(null);
                   setPhase({ name: "signedOut" });
                 }}
               />
             }
             userName={phase.user.name}
             onLogout={() => void logout()}
-            notice={saveError}
+            notice={notice}
             onDismissNotice={() => {
-              setSaveError(null);
+              setNotice(null);
             }}
+            syncStatus={describePending(sync.pending, sync.offline)}
           />
         </StoreProvider>
       );
