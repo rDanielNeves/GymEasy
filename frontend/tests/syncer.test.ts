@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiError } from "../src/api.js";
+import { ApiError, type Api } from "../src/api.js";
 import { loadOutbox, loadSnapshot, saveSnapshot } from "../src/state/outbox.js";
 import type { Action } from "../src/state/store.js";
 import { createSyncer, type SyncEvents } from "../src/state/syncer.js";
@@ -19,31 +19,38 @@ const saveWorkout: Action = { type: "saveWorkout", workout };
 const finishRun: Action = { type: "finishRun", run };
 const addMeasurement: Action = { type: "addMeasurement", entry };
 
-function events(): SyncEvents & { [K in keyof SyncEvents]: ReturnType<typeof vi.fn> } {
-  return { onPendingChange: vi.fn(), onRejected: vi.fn(), onSignedOut: vi.fn() };
+function events() {
+  return {
+    onPendingChange: vi.fn<SyncEvents["onPendingChange"]>(),
+    onRejected: vi.fn<SyncEvents["onRejected"]>(),
+    onSignedOut: vi.fn<SyncEvents["onSignedOut"]>(),
+  };
 }
 
 afterEach(() => localStorage.clear());
 
 describe("sincronizador", () => {
   it("envia em ordem e esvazia a fila", async () => {
-    const api = fakeApi();
+    const saveWorkoutMock = vi.fn<Api["saveWorkout"]>().mockResolvedValue(undefined);
+    const saveRunMock = vi.fn<Api["saveRun"]>().mockResolvedValue(undefined);
+    const api = fakeApi({ saveWorkout: saveWorkoutMock, saveRun: saveRunMock });
     const syncer = createSyncer(api, "u-1", events());
     syncer.enqueue(saveWorkout);
     syncer.enqueue(finishRun);
     await syncer.flush();
 
-    expect(api.saveWorkout.mock.invocationCallOrder[0]).toBeLessThan(
-      api.saveRun.mock.invocationCallOrder[0]!,
+    expect(saveWorkoutMock.mock.invocationCallOrder[0]).toBeLessThan(
+      saveRunMock.mock.invocationCallOrder[0]!,
     );
     expect(syncer.pending()).toBe(0);
     expect(loadOutbox("u-1")).toEqual([]);
   });
 
   it("sem rede, mantém e para na primeira", async () => {
-    const api = fakeApi({
-      saveWorkout: vi.fn().mockRejectedValue(new ApiError("Sem conexão", 0)),
-    });
+    const saveWorkoutMock = vi
+      .fn<Api["saveWorkout"]>()
+      .mockRejectedValue(new ApiError("Sem conexão", 0));
+    const api = fakeApi({ saveWorkout: saveWorkoutMock });
     const ev = events();
     const syncer = createSyncer(api, "u-1", ev);
     syncer.enqueue(saveWorkout);
@@ -54,7 +61,7 @@ describe("sincronizador", () => {
     expect(syncer.pending()).toBe(2);
     expect(ev.onPendingChange).toHaveBeenCalledWith(2, true);
 
-    api.saveWorkout.mockResolvedValue(undefined);
+    saveWorkoutMock.mockResolvedValue(undefined);
     await syncer.flush();
     expect(api.saveRun).toHaveBeenCalledWith(run);
     expect(syncer.pending()).toBe(0);
