@@ -2,6 +2,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useReducer,
   type Dispatch,
@@ -104,6 +105,17 @@ interface StoreProviderProps {
   readonly now?: () => Date;
   /** Chamado depois que cada ação é aplicada; usado para salvar no servidor. */
   readonly onAction?: (action: Action) => void;
+  /**
+   * Dados recarregados do servidor. Ao mudar, substituem o estado sem remontar
+   * as telas: o que a pessoa está fazendo (como uma sessão aberta) continua.
+   */
+  readonly refreshed?: AppState | null;
+}
+
+type StoreAction = Action | { readonly type: "replaceAll"; readonly state: AppState };
+
+function storeReducer(state: AppState, action: StoreAction): AppState {
+  return action.type === "replaceAll" ? action.state : appReducer(state, action);
 }
 
 export function StoreProvider({
@@ -111,12 +123,16 @@ export function StoreProvider({
   initialState,
   now = () => new Date(),
   onAction,
+  refreshed,
 }: StoreProviderProps) {
   const [state, applyAction] = useReducer(
-    appReducer,
+    storeReducer,
     undefined,
     () => initialState ?? createSampleState(now()),
   );
+  useEffect(() => {
+    if (refreshed) applyAction({ type: "replaceAll", state: refreshed });
+  }, [refreshed]);
   const dispatch = useCallback(
     (action: Action) => {
       applyAction(action);

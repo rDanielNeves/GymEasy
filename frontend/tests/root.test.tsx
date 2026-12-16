@@ -4,6 +4,7 @@ import { userEvent } from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, type Api } from "../src/api.js";
 import { Root } from "../src/Root.js";
+import { loadOutbox, saveOutbox } from "../src/state/outbox.js";
 import { ANA, EMPTY_DATA, fakeApi } from "./fake-api.js";
 
 beforeEach(() => {
@@ -131,6 +132,56 @@ describe("acesso à conta", () => {
     await waitFor(() => {
       expect(api.loadData).toHaveBeenCalledTimes(2);
     });
+  });
+
+  /** Deixa na fila uma medida cujo envio só termina quando o teste mandar. */
+  function pendingMeasurementSend() {
+    saveOutbox(ANA.id, [
+      { type: "addMeasurement", entry: { id: "m-0", type: "waist", date: "2026-12-01", value: 1 } },
+    ]);
+    let fail!: (error: Error) => void;
+    const addMeasurement = vi.fn<Api["addMeasurement"]>(
+      () =>
+        new Promise<void>((_resolve, reject) => {
+          fail = reject;
+        }),
+    );
+    return { addMeasurement, fail: (error: Error) => fail(error) };
+  }
+
+  async function startTyping(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(await screen.findByRole("button", { name: "Medidas" }));
+    await user.type(screen.getByLabelText("Valor (kg)"), "80.5");
+  }
+
+  it("recusa em segundo plano não tira a pessoa do que está fazendo", async () => {
+    const user = userEvent.setup();
+    const send = pendingMeasurementSend();
+    const api = fakeApi({ me: () => Promise.resolve(ANA), addMeasurement: send.addMeasurement });
+    render(<Root api={api} />);
+    await startTyping(user);
+
+    send.fail(new ApiError("valor fora da faixa", 400));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Ela foi descartada");
+    await waitFor(() => {
+      expect(api.loadData).toHaveBeenCalledTimes(2);
+    });
+    expect(screen.getByLabelText("Valor (kg)")).toHaveValue(80.5);
+  });
+
+  it("sessão expirada em segundo plano avisa sem fechar a tela", async () => {
+    const user = userEvent.setup();
+    const send = pendingMeasurementSend();
+    const api = fakeApi({ me: () => Promise.resolve(ANA), addMeasurement: send.addMeasurement });
+    render(<Root api={api} />);
+    await startTyping(user);
+
+    send.fail(new ApiError("Faça login", 401));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Sua sessão expirou");
+    expect(screen.getByLabelText("Valor (kg)")).toHaveValue(80.5);
+    expect(loadOutbox(ANA.id)).toHaveLength(1);
   });
 
   it("abre sem internet com os últimos dados", async () => {

@@ -15,6 +15,7 @@ import {
   saveSnapshot,
 } from "./state/outbox.js";
 import { StoreProvider, type Action } from "./state/store.js";
+import type { AppState } from "./state/types.js";
 import { createSyncer, type Syncer } from "./state/syncer.js";
 
 type Phase =
@@ -35,6 +36,9 @@ interface RootProps {
 type Ready = Extract<Phase, { name: "ready" }>;
 
 const RETRY_EVERY_MS = 30_000;
+
+const SESSION_EXPIRED =
+  "Sua sessão expirou. Suas alterações estão guardadas neste aparelho: saia e entre de novo para enviá-las.";
 
 /** Dados na tela: o que o servidor confirmou mais o que ainda aguarda envio. */
 function withPending(userId: string, data: UserData): UserData {
@@ -82,6 +86,7 @@ export function Root({ api }: RootProps) {
   const [phase, setPhase] = useState<Phase>({ name: "loading" });
   const [notice, setNotice] = useState<string | null>(null);
   const [sync, setSync] = useState({ pending: 0, offline: false });
+  const [refreshed, setRefreshed] = useState<AppState | null>(null);
   const syncer = useRef<Syncer | null>(null);
 
   useEffect(() => {
@@ -97,6 +102,7 @@ export function Root({ api }: RootProps) {
   const enter = useCallback(
     async (user: UserProfile) => {
       const next = await openAccount(api, user, 0);
+      setRefreshed(null);
       setPhase((previous) => ({
         ...next,
         version: (previous.name === "ready" ? previous.version : 0) + 1,
@@ -106,10 +112,6 @@ export function Root({ api }: RootProps) {
   );
 
   const user = phase.name === "ready" ? phase.user : null;
-  const latestUser = useRef(user);
-  useEffect(() => {
-    latestUser.current = user;
-  }, [user]);
   const userId = user?.id ?? null;
 
   // Um sincronizador por conta: envia a fila ao entrar, quando a conexão
@@ -122,13 +124,19 @@ export function Root({ api }: RootProps) {
       },
       onRejected(_action, message) {
         setNotice(`Não foi possível salvar uma alteração: ${message}. Ela foi descartada.`);
-        // Volta ao que está salvo, para a tela não mostrar o que foi descartado.
-        const signedIn = latestUser.current;
-        if (signedIn) void enter(signedIn).catch(() => undefined);
+        // Volta ao que está salvo, sem remontar a tela: uma sessão aberta continua.
+        void api
+          .loadData()
+          .then((data) => {
+            saveSnapshot(userId, data);
+            setRefreshed({ ...withPending(userId, data), exercises: EXERCISE_LIBRARY });
+          })
+          .catch(() => undefined);
       },
       onSignedOut() {
-        // A fila fica guardada e é enviada depois do login.
-        setPhase({ name: "signedOut" });
+        // Não fecha a tela (pode haver um treino em andamento); a fila fica
+        // guardada e é enviada depois de entrar de novo.
+        setNotice(SESSION_EXPIRED);
       },
     });
     syncer.current = current;
@@ -146,7 +154,7 @@ export function Root({ api }: RootProps) {
       if (syncer.current === current) syncer.current = null;
       setSync({ pending: 0, offline: false });
     };
-  }, [api, userId, enter]);
+  }, [api, userId]);
 
   function retry() {
     setPhase({ name: "loading" });
@@ -220,6 +228,7 @@ export function Root({ api }: RootProps) {
           key={phase.version}
           initialState={{ ...phase.data, exercises: EXERCISE_LIBRARY }}
           onAction={handleAction}
+          refreshed={refreshed}
         >
           <App
             account={
