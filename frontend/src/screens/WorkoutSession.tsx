@@ -44,10 +44,10 @@ interface SessionBodyProps {
   readonly onExit: () => void;
 }
 
-function draftRows(item: WorkoutExercise): DraftSet[] {
+function draftRows(item: WorkoutExercise, load = String(item.targetLoadKg)): DraftSet[] {
   return Array.from({ length: item.plannedSets }, () => ({
     reps: String(item.targetReps),
-    load: String(item.targetLoadKg),
+    load,
     done: false,
   }));
 }
@@ -67,16 +67,28 @@ function SessionBody({ workout, onExit }: SessionBodyProps) {
   function swapToday(fromId: string, toId: string) {
     const current = items.find((item) => item.exerciseId === fromId);
     if (!current) return;
-    // Outro exercício, outra carga: começa em 0 para a pessoa informar.
-    const replacement: WorkoutExercise = { ...current, exerciseId: toId, targetLoadKg: 0 };
+    // Voltar a um exercício do treino recupera a meta dele; outro exercício
+    // começa sem carga, para a pessoa informar a que vai usar.
+    const original = workout.exercises.find((item) => item.exerciseId === toId);
+    const replacement: WorkoutExercise = original ?? {
+      ...current,
+      exerciseId: toId,
+      targetLoadKg: 0,
+    };
+    const newRows = draftRows(replacement, original ? undefined : "");
+    // Séries já concluídas ficam na sessão: o exercício novo entra logo depois.
+    const keepDone = (draft[fromId] ?? []).some((row) => row.done);
     setItems((previous) =>
-      previous.map((item) => (item.exerciseId === fromId ? replacement : item)),
+      previous.flatMap((item) => {
+        if (item.exerciseId !== fromId) return [item];
+        return keepDone ? [item, replacement] : [replacement];
+      }),
     );
     setDraft((previous) => {
-      const next = Object.fromEntries(
-        Object.entries(previous).filter(([exerciseId]) => exerciseId !== fromId),
-      );
-      return { ...next, [toId]: draftRows(replacement) };
+      const next = keepDone
+        ? { ...previous, [fromId]: (previous[fromId] ?? []).filter((row) => row.done) }
+        : Object.fromEntries(Object.entries(previous).filter(([id]) => id !== fromId));
+      return { ...next, [toId]: newRows };
     });
   }
 

@@ -61,6 +61,68 @@ describe("Trocar exercício no editor", () => {
   });
 });
 
+function finishedRun(onAction: ReturnType<typeof renderWithSpy>) {
+  const finish = onAction.mock.calls
+    .map(([action]) => action)
+    .find((action) => action.type === "finishRun");
+  if (finish?.type !== "finishRun") throw new Error("sessão não foi finalizada");
+  return finish.run;
+}
+
+describe("Trocar só hoje: o que já foi feito", () => {
+  it("trocar depois de uma série feita mantém essa série no histórico", async () => {
+    const user = userEvent.setup();
+    const onAction = renderWithSpy(<WorkoutSession workoutId="treino-a" onExit={vi.fn()} />);
+
+    await user.click(screen.getByLabelText("Concluída: série 1 de Supino reto"));
+    const supino = screen.getByRole("group", { name: "Supino reto" });
+    await user.click(within(supino).getByRole("button", { name: "Trocar só hoje" }));
+    await user.click(within(supino).getByRole("button", { name: "Usar Supino na máquina" }));
+
+    expect(screen.getByRole("group", { name: "Supino reto" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Supino na máquina" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Finalizar sessão/ }));
+
+    const run = finishedRun(onAction);
+    expect(run.exercises.map((item) => item.exerciseId)).toEqual([
+      "supino",
+      "supino-maquina",
+      "crucifixo",
+    ]);
+    expect(run.exercises[0]?.sets).toHaveLength(1);
+  });
+
+  it("voltar ao exercício original mantém a meta do treino", async () => {
+    const user = userEvent.setup();
+    const onAction = renderWithSpy(<WorkoutSession workoutId="treino-a" onExit={vi.fn()} />);
+    const original = treinoA().exercises.find((item) => item.exerciseId === "supino");
+
+    let group = screen.getByRole("group", { name: "Supino reto" });
+    await user.click(within(group).getByRole("button", { name: "Trocar só hoje" }));
+    await user.click(within(group).getByRole("button", { name: "Usar Supino na máquina" }));
+    group = screen.getByRole("group", { name: "Supino na máquina" });
+    await user.click(within(group).getByRole("button", { name: "Trocar só hoje" }));
+    await user.click(within(group).getByRole("button", { name: "Usar Supino reto" }));
+    await user.click(screen.getByRole("button", { name: /Finalizar sessão/ }));
+
+    expect(finishedRun(onAction).exercises[0]).toMatchObject({
+      exerciseId: "supino",
+      targetLoadKg: original?.targetLoadKg,
+    });
+  });
+
+  it("o exercício trocado começa sem carga, para a pessoa informar", async () => {
+    const user = userEvent.setup();
+    renderWithSpy(<WorkoutSession workoutId="treino-a" onExit={vi.fn()} />);
+    const supino = screen.getByRole("group", { name: "Supino reto" });
+
+    await user.click(within(supino).getByRole("button", { name: "Trocar só hoje" }));
+    await user.click(within(supino).getByRole("button", { name: "Usar Supino na máquina" }));
+
+    expect(screen.getByLabelText("Carga da série 1 de Supino na máquina (kg)")).toHaveValue(null);
+  });
+});
+
 describe("Trocar só hoje na sessão", () => {
   it("troca o exercício só nesta sessão e grava o novo no histórico", async () => {
     const user = userEvent.setup();
