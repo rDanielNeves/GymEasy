@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { History } from "./screens/History.js";
 import { Home } from "./screens/Home.js";
 import { Measurements } from "./screens/Measurements.js";
+import { PlanBuilder } from "./screens/PlanBuilder.js";
 import { Onboarding } from "./screens/Onboarding.js";
 import { WorkoutEditor } from "./screens/WorkoutEditor.js";
 import { WorkoutList } from "./screens/WorkoutList.js";
@@ -16,7 +17,8 @@ type View =
   | { readonly name: "session"; readonly workoutId: string }
   | { readonly name: "measurements" }
   | { readonly name: "history" }
-  | { readonly name: "account" };
+  | { readonly name: "account" }
+  | { readonly name: "plan" };
 
 const NAV_ITEMS: readonly { readonly view: View["name"]; readonly label: string }[] = [
   { view: "home", label: "Início" },
@@ -34,6 +36,8 @@ interface AppProps {
   readonly onDismissNotice?: () => void;
   /** Situação do envio das alterações, como "1 alteração aguardando envio". */
   readonly syncStatus?: string | null;
+  /** Conta logada; guarda a meta da semana por pessoa. */
+  readonly userId?: string | null;
   /** Tela "Minha conta"; sem ela o cabeçalho não mostra o botão. */
   readonly account?: ReactNode;
 }
@@ -45,6 +49,7 @@ export function App({
   onDismissNotice,
   account,
   syncStatus,
+  userId = null,
 }: AppProps = {}) {
   const { state } = useStore();
   const [view, setView] = useState<View>({ name: "home" });
@@ -80,6 +85,9 @@ export function App({
           onStart={(workoutId) => {
             setView({ name: "session", workoutId });
           }}
+          onPlan={() => {
+            goTo("plan");
+          }}
         />
       );
       break;
@@ -94,6 +102,9 @@ export function App({
           }}
           onNew={() => {
             setView({ name: "editor" });
+          }}
+          onPlan={() => {
+            goTo("plan");
           }}
         />
       );
@@ -118,6 +129,16 @@ export function App({
           workoutId={view.workoutId}
           onExit={() => {
             goTo("history");
+          }}
+        />
+      );
+      break;
+    case "plan":
+      content = (
+        <PlanBuilder
+          userId={userId}
+          onDone={() => {
+            goTo("list");
           }}
         />
       );

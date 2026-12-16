@@ -7,9 +7,10 @@ interface WorkoutListProps {
   readonly onStart: (workoutId: string) => void;
   readonly onEdit: (workoutId: string) => void;
   readonly onNew: () => void;
+  readonly onPlan?: () => void;
 }
 
-export function WorkoutList({ onStart, onEdit, onNew }: WorkoutListProps) {
+export function WorkoutList({ onStart, onEdit, onNew, onPlan }: WorkoutListProps) {
   const { state, dispatch } = useStore();
 
   const groups = new Map<string, Workout[]>();
@@ -34,6 +35,11 @@ export function WorkoutList({ onStart, onEdit, onNew }: WorkoutListProps) {
         <button type="button" onClick={onNew}>
           Novo treino
         </button>
+        {onPlan ? (
+          <button type="button" className="secondary" onClick={onPlan}>
+            Montar plano pronto
+          </button>
+        ) : null}
       </div>
 
       {groups.size === 0 ? <p>Nenhum treino cadastrado.</p> : null}

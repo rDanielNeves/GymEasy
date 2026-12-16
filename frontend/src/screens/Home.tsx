@@ -7,10 +7,11 @@ const numberFormat = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 }
 
 interface HomeProps {
   readonly onStart: (workoutId: string) => void;
+  readonly onPlan?: () => void;
 }
 
 /** Painel inicial: resumo dos últimos 7 dias e atalho para o próximo treino. */
-export function Home({ onStart }: HomeProps) {
+export function Home({ onStart, onPlan }: HomeProps) {
   const { state, now } = useStore();
   const current = now();
   const weekRuns = runsSince(state.runs, daysBefore(current, 7));
@@ -63,7 +64,14 @@ export function Home({ onStart }: HomeProps) {
         <article className="card">
           <h3>Próximo treino sugerido</h3>
           {next === null ? (
-            <p className="muted">Cadastre um treino para ver a sugestão.</p>
+            <>
+              <p className="muted">Cadastre um treino para ver a sugestão.</p>
+              {onPlan ? (
+                <button type="button" onClick={onPlan}>
+                  Monte seu plano
+                </button>
+              ) : null}
+            </>
           ) : (
             <>
               <p>

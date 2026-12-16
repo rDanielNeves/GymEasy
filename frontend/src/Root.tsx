@@ -254,6 +254,7 @@ export function Root({ api }: RootProps) {
               setNotice(null);
             }}
             syncStatus={describePending(sync.pending, sync.offline)}
+            userId={phase.user.id}
           />
         </StoreProvider>
       );
