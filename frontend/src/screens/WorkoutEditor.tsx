@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { validateLoadKg, validateReps, validateSetCount } from "@gymeasy/shared";
+import { MUSCLE_GROUPS, validateLoadKg, validateReps, validateSetCount } from "@gymeasy/shared";
 import { useStore } from "../state/store.js";
 import { findExercise } from "../state/selectors.js";
 import type { Workout, WorkoutExercise } from "../state/types.js";
 import { HowTo } from "./HowTo.js";
+import { SwapExercise } from "./SwapExercise.js";
 
 interface EditorRow {
   readonly exerciseId: string;
@@ -182,12 +183,27 @@ export function WorkoutEditor({ workout, onDone }: WorkoutEditorProps) {
                   updateRow(index, { exerciseId: event.target.value });
                 }}
               >
-                {state.exercises.map((exercise) => (
-                  <option key={exercise.id} value={exercise.id}>
-                    {exercise.name}
-                  </option>
+                {MUSCLE_GROUPS.map((group) => (
+                  <optgroup key={group} label={group}>
+                    {state.exercises
+                      .filter((exercise) => exercise.muscleGroup === group)
+                      .map((exercise) => (
+                        <option key={exercise.id} value={exercise.id}>
+                          {exercise.name}
+                        </option>
+                      ))}
+                  </optgroup>
                 ))}
               </select>
+              <SwapExercise
+                exerciseId={row.exerciseId}
+                exclude={rows.map((other) => other.exerciseId)}
+                label="Trocar"
+                onPick={(exerciseId) => {
+                  // Outro exercício, outra carga: a pessoa informa a nova.
+                  updateRow(index, { exerciseId, targetLoadKg: "0" });
+                }}
+              />
             </div>
             <div className="field">
               <label htmlFor={`sets-${position}`}>Séries planejadas do exercício {position}</label>

@@ -2,10 +2,11 @@ import { useState } from "react";
 import { formatLoad, validateLoadKg, validateReps } from "@gymeasy/shared";
 import { findExercise, suggestionFor } from "../state/selectors.js";
 import { useStore } from "../state/store.js";
-import type { RunExercise, Workout, WorkoutRun } from "../state/types.js";
+import type { RunExercise, Workout, WorkoutExercise, WorkoutRun } from "../state/types.js";
 import { HowTo } from "./HowTo.js";
 import { RestTimer } from "./RestTimer.js";
 import { SuggestionPanel } from "./SuggestionPanel.js";
+import { SwapExercise } from "./SwapExercise.js";
 
 interface DraftSet {
   readonly reps: string;
@@ -43,23 +44,41 @@ interface SessionBodyProps {
   readonly onExit: () => void;
 }
 
+function draftRows(item: WorkoutExercise): DraftSet[] {
+  return Array.from({ length: item.plannedSets }, () => ({
+    reps: String(item.targetReps),
+    load: String(item.targetLoadKg),
+    done: false,
+  }));
+}
+
 function SessionBody({ workout, onExit }: SessionBodyProps) {
   const { state, dispatch, now } = useStore();
   const workoutId = workout.id;
 
   const [startedAt] = useState(() => now().toISOString());
-  const [draft, setDraft] = useState<Draft>(() => {
-    const initial: Record<string, DraftSet[]> = {};
-    for (const item of workout.exercises) {
-      const rows: DraftSet[] = [];
-      for (let index = 0; index < item.plannedSets; index++) {
-        rows.push({ reps: String(item.targetReps), load: String(item.targetLoadKg), done: false });
-      }
-      initial[item.exerciseId] = rows;
-    }
-    return initial;
-  });
+  // Exercícios desta sessão: "Trocar só hoje" muda esta lista, não o treino.
+  const [items, setItems] = useState<readonly WorkoutExercise[]>(workout.exercises);
+  const [draft, setDraft] = useState<Draft>(() =>
+    Object.fromEntries(workout.exercises.map((item) => [item.exerciseId, draftRows(item)])),
+  );
   const [errors, setErrors] = useState<readonly string[]>([]);
+
+  function swapToday(fromId: string, toId: string) {
+    const current = items.find((item) => item.exerciseId === fromId);
+    if (!current) return;
+    // Outro exercício, outra carga: começa em 0 para a pessoa informar.
+    const replacement: WorkoutExercise = { ...current, exerciseId: toId, targetLoadKg: 0 };
+    setItems((previous) =>
+      previous.map((item) => (item.exerciseId === fromId ? replacement : item)),
+    );
+    setDraft((previous) => {
+      const next = Object.fromEntries(
+        Object.entries(previous).filter(([exerciseId]) => exerciseId !== fromId),
+      );
+      return { ...next, [toId]: draftRows(replacement) };
+    });
+  }
 
   function updateRow(exerciseId: string, index: number, patch: Partial<DraftSet>) {
     setDraft((previous) => {
@@ -94,7 +113,7 @@ function SessionBody({ workout, onExit }: SessionBodyProps) {
 
   function handleFinish() {
     const problems: string[] = [];
-    for (const item of workout.exercises) {
+    for (const item of items) {
       const name = findExercise(state, item.exerciseId)?.name ?? item.exerciseId;
       (draft[item.exerciseId] ?? []).forEach((row, index) => {
         if (!row.done) return;
@@ -109,7 +128,7 @@ function SessionBody({ workout, onExit }: SessionBodyProps) {
       return;
     }
 
-    const exercises: RunExercise[] = workout.exercises.map((item) => ({
+    const exercises: RunExercise[] = items.map((item) => ({
       exerciseId: item.exerciseId,
       plannedSets: item.plannedSets,
       targetReps: item.targetReps,
@@ -156,10 +175,12 @@ function SessionBody({ workout, onExit }: SessionBodyProps) {
         </div>
       ) : null}
 
-      {workout.exercises.map((item) => {
+      {items.map((item) => {
         const exercise = findExercise(state, item.exerciseId);
         const name = exercise?.name ?? item.exerciseId;
-        const suggestion = suggestionFor(state, workoutId, item.exerciseId);
+        // Exercício trocado só hoje não está no treino: sem sugestão de carga para ele.
+        const inWorkout = workout.exercises.some((other) => other.exerciseId === item.exerciseId);
+        const suggestion = inWorkout ? suggestionFor(state, workoutId, item.exerciseId) : null;
         const rows = draft[item.exerciseId] ?? [];
         const repsHintId = `reps-hint-${item.exerciseId}`;
         const loadHintId = `load-hint-${item.exerciseId}`;
@@ -169,6 +190,14 @@ function SessionBody({ workout, onExit }: SessionBodyProps) {
             <p className="muted">
               Meta: {String(item.targetReps)} repetições com {formatLoad(item.targetLoadKg, "kg")}
             </p>
+            <SwapExercise
+              exerciseId={item.exerciseId}
+              exclude={items.map((other) => other.exerciseId)}
+              label="Trocar só hoje"
+              onPick={(exerciseId) => {
+                swapToday(item.exerciseId, exerciseId);
+              }}
+            />
             <SuggestionPanel
               exerciseName={name}
               suggestion={suggestion}
