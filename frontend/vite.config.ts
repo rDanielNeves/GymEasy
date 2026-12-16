@@ -9,7 +9,9 @@ export default defineConfig({
     // Instalável no celular e abre sem internet. Os dados (/api) nunca vão para o
     // cache do service worker: quem cuida deles é a fila de envio do app.
     VitePWA({
-      registerType: "autoUpdate",
+      // A versão nova só entra quando o app é aberto de novo: nunca recarrega a
+      // página no meio de um treino.
+      registerType: "prompt",
       manifest: {
         name: "GymEasy",
         short_name: "GymEasy",
