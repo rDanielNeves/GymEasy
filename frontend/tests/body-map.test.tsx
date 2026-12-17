@@ -38,15 +38,71 @@ describe("Seu corpo na semana", () => {
     expect(card().getByText("Pernas · 3 séries · 30% · muito pouco")).toBeInTheDocument();
   });
 
-  it("tocar no grupo do boneco destaca a linha dele", async () => {
+  it("o boneco tem um botão por músculo, 36 ao todo", () => {
+    renderWithStore(<Home onStart={vi.fn()} />);
+    const figure = card().getByRole("group", { name: "Boneco de frente e de costas" });
+    expect(within(figure).getAllByRole("button")).toHaveLength(36);
+  });
+
+  it("tocar num músculo mostra nome, função, séries e exercícios; tocar de novo limpa", async () => {
     const user = userEvent.setup();
     renderWithStore(<Home onStart={vi.fn()} />);
-    await user.click(card().getByRole("button", { name: "Peito: 6 séries, 60%, abaixo" }));
+    expect(card().getByText("Toque num músculo")).toBeInTheDocument();
+    const peito = card().getByRole("button", {
+      name: "Peitoral maior, parte do meio e de baixo: 6 séries, 60%, abaixo",
+    });
+    await user.click(peito);
+    const panel = within(card().getByRole("status"));
     expect(
-      card()
-        .getByText(/^Peito · 6 séries/)
-        .closest("li"),
-    ).toHaveClass("selected");
+      panel.getByRole("heading", { name: "Peitoral maior, parte do meio e de baixo" }),
+    ).toBeInTheDocument();
+    expect(
+      panel.getByText("Empurra o braço à frente e o fecha sobre o peito."),
+    ).toBeInTheDocument();
+    expect(panel.getByText("Nesta semana: 6 séries · 60% · abaixo")).toBeInTheDocument();
+    expect(panel.getByText(/^Exercícios: Supino reto, Crucifixo/)).toBeInTheDocument();
+    expect(peito).toHaveAttribute("aria-pressed", "true");
+
+    await user.click(peito);
+    expect(card().getByText("Toque num músculo")).toBeInTheDocument();
+  });
+
+  it("a lista de todos os músculos fica recolhida e seleciona o músculo", async () => {
+    const user = userEvent.setup();
+    renderWithStore(<Home onStart={vi.fn()} />);
+    const details = card().getByText("Todos os músculos (36)").closest("details");
+    expect(details).not.toHaveAttribute("open");
+    await user.click(card().getByText("Todos os músculos (36)"));
+    await user.click(
+      within(details as HTMLElement).getByRole("button", { name: "Sóleo (panturrilha)" }),
+    );
+    expect(
+      within(card().getByRole("status")).getByRole("heading", { name: "Sóleo (panturrilha)" }),
+    ).toBeInTheDocument();
+  });
+
+  it("trocar para Ideal mantém o músculo e mostra os números do plano", async () => {
+    const user = userEvent.setup();
+    renderWithStore(<Home onStart={vi.fn()} />);
+    await user.click(card().getByText("Todos os músculos (36)"));
+    await user.click(card().getByRole("button", { name: "Reto femoral (quadríceps)" }));
+    expect(
+      within(card().getByRole("status")).getByText("Nesta semana: 0 séries · 0% · sem treino"),
+    ).toBeInTheDocument();
+    await user.click(card().getByRole("button", { name: "Ideal" }));
+    expect(
+      within(card().getByRole("status")).getByText("No plano: 3 séries · 30% · muito pouco"),
+    ).toBeInTheDocument();
+  });
+
+  it("músculo sem exercício próprio mostra a nota", async () => {
+    const user = userEvent.setup();
+    renderWithStore(<Home onStart={vi.fn()} />);
+    await user.click(card().getByText("Todos os músculos (36)"));
+    await user.click(card().getByRole("button", { name: "Esternocleidomastoideo" }));
+    const panel = within(card().getByRole("status"));
+    expect(panel.getByText("Não costuma ter exercício próprio na academia.")).toBeInTheDocument();
+    expect(panel.queryByText(/^Exercícios:/)).not.toBeInTheDocument();
   });
 
   it("o botão leva a mudar o treino", async () => {

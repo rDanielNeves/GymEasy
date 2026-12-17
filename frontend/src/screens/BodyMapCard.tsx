@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { exercisesForMuscle, MUSCLES, type MuscleId } from "@gymeasy/shared";
 import {
   bySets,
   idealWeek,
@@ -7,6 +8,7 @@ import {
   summaryLine,
   type GroupStatus,
 } from "../state/bodymap.js";
+import { idealMuscles, realMuscles, type MuscleStatus } from "../state/muscles.js";
 import { useStore } from "../state/store.js";
 import { BodyFigure } from "./BodyFigure.js";
 
@@ -21,6 +23,42 @@ function line(status: GroupStatus): string {
   return `${status.group} · ${String(status.sets)} séries · ${String(status.percent)}% · ${LEVEL_LABEL[status.level]}`;
 }
 
+/** Até quantos exercícios o painel lista em cada linha. */
+const MAX_EXERCISES = 5;
+
+function names(list: readonly { name: string }[]): string {
+  return list
+    .slice(0, MAX_EXERCISES)
+    .map((item) => item.name)
+    .join(", ");
+}
+
+/** Painel educativo do músculo tocado: nome, função, séries do modo e exercícios. */
+function MusclePanel({ status, mode }: { status: MuscleStatus | undefined; mode: Mode }) {
+  const muscle = MUSCLES.find((item) => item.id === status?.muscle);
+  if (!status || !muscle) {
+    return (
+      <div className="muscle-panel" role="status">
+        <p className="muted">Toque num músculo</p>
+      </div>
+    );
+  }
+  const { primary, secondary } = exercisesForMuscle(muscle.id);
+  return (
+    <div className={`muscle-panel level-${status.level}`} role="status">
+      <h4>{muscle.name}</h4>
+      <p>{muscle.fn}</p>
+      <p>
+        {mode === "real" ? "Nesta semana" : "No plano"}: {String(status.sets)} séries ·{" "}
+        {String(status.percent)}% · {LEVEL_LABEL[status.level]}
+      </p>
+      {muscle.note ? <p className="hint">{muscle.note}</p> : null}
+      {primary.length > 0 ? <p className="hint">Exercícios: {names(primary)}</p> : null}
+      {secondary.length > 0 ? <p className="hint">Ajudam também: {names(secondary)}</p> : null}
+    </div>
+  );
+}
+
 /** "Seu corpo na semana": séries por grupo, no real (feito) e no ideal (plano). */
 export function BodyMapCard({ weeklyGoal, onEditPlan }: BodyMapCardProps) {
   const headingId = useId();
@@ -30,9 +68,14 @@ export function BodyMapCard({ weeklyGoal, onEditPlan }: BodyMapCardProps) {
   const [mode, setMode] = useState<Mode>(() =>
     real.some((item) => item.sets > 0) ? "real" : "ideal",
   );
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<MuscleId | null>(null);
 
   const statuses = mode === "real" ? real : ideal;
+  const muscles =
+    mode === "real" ? realMuscles(state.runs, now()) : idealMuscles(state.workouts, weeklyGoal);
+  const toggle = (id: MuscleId) => {
+    setSelected((current) => (current === id ? null : id));
+  };
   const noPlan = mode === "ideal" && state.workouts.length === 0;
   const planned = (group: string) => ideal.find((item) => item.group === group)?.sets ?? 0;
 
@@ -65,13 +108,31 @@ export function BodyMapCard({ weeklyGoal, onEditPlan }: BodyMapCardProps) {
         <p className="muted">Monte um treino para ver o ideal.</p>
       ) : (
         <>
-          <BodyFigure statuses={statuses} selected={selected} onSelect={setSelected} />
+          <BodyFigure statuses={muscles} selected={selected} onSelect={toggle} />
+          <MusclePanel status={muscles.find((item) => item.muscle === selected)} mode={mode} />
+          <details className="muscle-list">
+            <summary>Todos os músculos ({String(MUSCLES.length)})</summary>
+            <div>
+              {[...MUSCLES]
+                .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"))
+                .map((muscle) => (
+                  <button
+                    key={muscle.id}
+                    type="button"
+                    className="secondary small"
+                    aria-pressed={selected === muscle.id}
+                    onClick={() => {
+                      toggle(muscle.id);
+                    }}
+                  >
+                    {muscle.name}
+                  </button>
+                ))}
+            </div>
+          </details>
           <ul className="body-map-list">
             {bySets(statuses).map((status) => (
-              <li
-                key={status.group}
-                className={`level-${status.level}${selected === status.group ? " selected" : ""}`}
-              >
+              <li key={status.group} className={`level-${status.level}`}>
                 {line(status)}
                 {mode === "real" ? ` · de ${String(planned(status.group))} planejadas` : ""}
               </li>

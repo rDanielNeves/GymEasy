@@ -1,0 +1,80 @@
+// Formas do boneco anatômico (esboço aprovado em 17/12/2026). Cada vista desenha só a metade
+// esquerda (x < 100); a direita é o espelho. Coordenadas de uma vista: 200 × 446.
+import type { MuscleId } from "@gymeasy/shared";
+
+/** Silhueta: cabeça, pescoço, tronco, braço, antebraço, mão, coxa, perna, pé. */
+export const BODY: readonly string[] = [
+  "M100 7 C112 7 120 18 120 32 C120 46 112 57 100 57 C88 57 80 46 80 32 C80 18 88 7 100 7 Z",
+  "M88 52 L112 52 L114 80 L86 80 Z",
+  "M100 76 L66 78 C62 100 63 128 66 150 C68 178 70 200 70 226 C66 240 64 252 66 264 L100 270 Z",
+  "M64 80 C50 80 42 92 44 110 C44 135 44 155 46 168 L62 168 C64 150 66 130 66 110 Z",
+  "M46 166 C38 186 32 210 30 236 L46 238 C52 212 60 190 62 166 Z",
+  "M30 234 C24 244 26 262 34 268 C42 270 46 258 46 238 Z",
+  "M66 236 C62 270 64 310 72 348 L98 348 L100 266 Z",
+  "M72 346 C70 370 72 400 78 426 L94 426 C96 400 98 370 98 346 Z",
+  "M77 424 L94 424 L97 440 L70 440 C70 434 73 428 77 424 Z",
+];
+
+/** Índices de BODY que giram com o braço. */
+export const ARM_BODY: ReadonlySet<number> = new Set([3, 4, 5]);
+
+/** Músculos que giram com o braço. */
+export const ARM_MUSCLES: ReadonlySet<MuscleId> = new Set([
+  "biceps",
+  "braquial",
+  "braquiorr",
+  "flexores",
+  "tricepslat",
+  "tricepslong",
+  "extensores",
+]);
+
+/** Giro do braço para longe do corpo, em torno do ombro. */
+export const ARM_TURN = "rotate(12 60 84)";
+
+export const FRONT: Partial<Record<MuscleId, string>> = {
+  ecm: "M92 56 C90 64 88 70 94 79 L98 78 C95 70 95 62 96 56 Z",
+  trapsup: "M88 64 C80 72 70 76 62 80 L84 80 C88 76 90 70 90 64 Z",
+  deltlat: "M64 80 C54 79 46 86 45 100 C45 108 47 114 50 118 C51 106 53 96 58 88 Z",
+  deltant: "M65 81 C60 87 56 97 53 116 C57 116 62 108 66 98 C68 92 70 86 72 82 Z",
+  peitclav: "M98 82 L73 82 C69 88 67 95 67 100 C78 98 90 96 98 96 Z",
+  peitest: "M98 98 C88 98 77 100 67 102 C65 112 66 124 72 132 C82 138 92 138 98 136 Z",
+  serratil: "M66 128 L72 135 L69 141 L74 148 L70 155 L65 149 C64 142 64 135 66 128 Z",
+  reto: "M98 140 L87 140 C85 170 85 205 89 240 L98 250 Z",
+  obliquo: "M85 140 L72 142 C70 160 70 182 72 202 C72 216 76 228 86 238 C84 205 83 172 85 140 Z",
+  biceps: "M53 120 C51 132 51 150 55 162 L62 162 C64 148 64 130 62 116 Z",
+  braquial: "M48 140 C46 150 46 160 48 167 L54 167 C52 158 51 148 52 136 Z",
+  braquiorr: "M46 169 C41 180 37 196 35 210 L40 212 C44 197 50 183 54 171 Z",
+  flexores: "M55 171 C51 187 45 207 41 232 L47 234 C52 211 58 190 61 172 Z",
+  tfl: "M70 232 C66 240 64 250 66 262 L72 258 C72 250 72 241 74 234 Z",
+  sartorio: "M73 236 C80 270 88 308 94 344 L97 343 C92 306 84 268 77 236 Z",
+  adutores: "M98 264 C92 264 87 270 83 279 C87 300 92 318 96 330 L99 330 Z",
+  retofem: "M77 252 C73 280 75 310 80 335 L86 335 C88 309 86 281 80 254 Z",
+  vastolat: "M70 264 C64 291 66 320 74 343 L79 339 C74 316 72 290 74 261 Z",
+  vastomed: "M88 316 C84 324 84 336 88 345 L95 345 C96 335 94 325 88 316 Z",
+  tibial: "M80 352 C76 370 76 395 80 420 L85 420 C84 396 84 372 86 352 Z",
+  gastro: "M92 354 C96 366 96 385 92 400 L88 398 C89 384 89 368 88 354 Z",
+  soleo: "M88 401 L92 401 L92 423 L88 423 Z",
+};
+
+export const BACK: Partial<Record<MuscleId, string>> = {
+  trapsup: "M98 58 L92 58 C88 68 77 76 63 80 L98 84 Z",
+  trapmed: "M98 86 L64 83 C72 93 84 100 98 104 Z",
+  trapinf: "M98 106 C91 106 85 109 83 113 C88 124 94 136 98 146 Z",
+  deltpost: "M64 82 C56 82 48 90 46 102 C47 110 49 115 52 119 C56 106 62 96 70 90 Z",
+  infra: "M71 93 C79 100 86 106 82 112 C78 119 72 121 67 117 C66 108 67 100 71 93 Z",
+  redondo: "M66 120 C72 124 78 122 82 117 L80 128 C74 130 68 128 64 126 Z",
+  dorsal:
+    "M83 116 C90 134 96 150 98 170 L98 190 C88 196 78 200 74 196 C70 170 66 146 65 130 C72 133 78 131 83 121 Z",
+  lombar: "M98 150 L98 236 L91 236 C89 210 89 180 91 160 Z",
+  tricepslat: "M53 120 C48 128 46 144 48 160 L54 164 C52 148 52 133 56 120 Z",
+  tricepslong: "M57 119 C57 136 58 150 62 162 L56 164 C53 150 53 134 55 119 Z",
+  extensores: "M46 169 C40 186 36 206 34 230 L42 232 C46 208 52 188 56 171 Z",
+  glutmed: "M71 228 C77 222 88 222 96 226 L96 236 C86 236 77 238 71 244 Z",
+  glutmax: "M98 239 C86 237 75 243 71 255 C71 268 80 278 98 278 Z",
+  bicfem: "M75 282 C73 300 75 320 80 340 L86 338 C84 318 82 298 84 282 Z",
+  semit: "M86 282 C86 300 88 320 92 340 L98 338 C96 318 96 298 96 282 Z",
+  gastro:
+    "M78 350 C72 362 72 380 78 396 L86 394 C84 378 84 362 86 350 Z M88 350 C96 360 98 380 92 397 L87 396 C88 380 88 364 88 350 Z",
+  soleo: "M79 399 C81 408 83 416 84 424 L92 424 C92 414 92 406 92 399 C88 402 83 402 79 399 Z",
+};

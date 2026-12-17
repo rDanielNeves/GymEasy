@@ -1,137 +1,111 @@
 import type { KeyboardEvent, ReactNode } from "react";
-import { LEVEL_LABEL, type GroupStatus } from "../state/bodymap.js";
+import { MUSCLES, type MuscleId } from "@gymeasy/shared";
+import { LEVEL_LABEL } from "../state/bodymap.js";
+import type { MuscleStatus } from "../state/muscles.js";
+import { ARM_BODY, ARM_MUSCLES, ARM_TURN, BACK, BODY, FRONT } from "./body-shapes.js";
 
 interface BodyFigureProps {
-  readonly statuses: readonly GroupStatus[];
-  readonly selected: string | null;
-  readonly onSelect: (group: string) => void;
+  readonly statuses: readonly MuscleStatus[];
+  readonly selected: MuscleId | null;
+  readonly onSelect: (muscle: MuscleId) => void;
 }
 
-// Boneco desenhado à mão: frente à esquerda, costas à direita (deslocadas em BACK_X).
-// Cada grupo muscular é um conjunto de formas pintadas pelo nível de séries da semana.
-const BACK_X = 100;
+/** Largura de uma vista (frente ou costas) no viewBox, com folga para as mãos. */
+const VIEW_W = 228;
+const VIEW_X = -14;
 
-type Shape =
-  | { readonly kind: "rect"; x: number; y: number; w: number; h: number; r?: number }
-  | { readonly kind: "ellipse"; cx: number; cy: number; rx: number; ry: number };
-
-const rect = (x: number, y: number, w: number, h: number, r = 6): Shape => ({
-  kind: "rect",
-  x,
-  y,
-  w,
-  h,
-  r,
-});
-const ellipse = (cx: number, cy: number, rx: number, ry: number): Shape => ({
-  kind: "ellipse",
-  cx,
-  cy,
-  rx,
-  ry,
-});
-
-function shift(shapes: readonly Shape[], dx: number): Shape[] {
-  return shapes.map((shape) =>
-    shape.kind === "rect" ? { ...shape, x: shape.x + dx } : { ...shape, cx: shape.cx + dx },
-  );
+export function muscleName(id: MuscleId): string {
+  return MUSCLES.find((muscle) => muscle.id === id)?.name ?? id;
 }
 
-const arms = (y: number, h: number) => [rect(8, y, 11, h, 5), rect(71, y, 11, h, 5)];
-const legs = [rect(29, 112, 15, 78), rect(46, 112, 15, 78)];
-
-/** Partes sem grupo (cabeça, antebraços, quadril), sempre neutras. */
-const NEUTRAL: Shape[] = [
-  ellipse(45, 16, 11, 13),
-  rect(6, 84, 10, 28, 5),
-  rect(74, 84, 10, 28, 5),
-  rect(29, 98, 32, 12, 4),
-];
-
-const FRONT: Record<string, Shape[]> = {
-  Ombros: [ellipse(22, 42, 11, 8), ellipse(68, 42, 11, 8)],
-  Peito: [rect(28, 36, 34, 24)],
-  Bíceps: arms(52, 30),
-  Abdômen: [rect(32, 62, 26, 34, 5)],
-  Pernas: legs,
-};
-
-const BACK: Record<string, Shape[]> = {
-  Costas: [rect(26, 34, 38, 50)],
-  Tríceps: arms(50, 32),
-  Glúteos: [ellipse(37, 98, 9, 9), ellipse(53, 98, 9, 9)],
-  Pernas: [rect(29, 110, 15, 80), rect(46, 110, 15, 80)],
-};
-
-/** Ombros das costas: só desenho, o grupo é o da frente. */
-const BACK_NEUTRAL: Shape[] = [...NEUTRAL, ellipse(22, 40, 10, 7), ellipse(68, 40, 10, 7)];
-
-function draw(shapes: readonly Shape[], dx: number): ReactNode[] {
-  return shift(shapes, dx).map((shape, index) =>
-    shape.kind === "rect" ? (
-      <rect key={index} x={shape.x} y={shape.y} width={shape.w} height={shape.h} rx={shape.r} />
-    ) : (
-      <ellipse key={index} cx={shape.cx} cy={shape.cy} rx={shape.rx} ry={shape.ry} />
-    ),
-  );
+export function describeMuscle(status: MuscleStatus): string {
+  return `${muscleName(status.muscle)}: ${String(status.sets)} séries, ${String(status.percent)}%, ${LEVEL_LABEL[status.level]}`;
 }
 
-export function describeStatus(status: GroupStatus): string {
-  return `${status.group}: ${String(status.sets)} séries, ${String(status.percent)}%, ${LEVEL_LABEL[status.level]}`;
-}
-
-/** Boneco de frente e de costas; tocar num grupo o seleciona. */
+/**
+ * Boneco anatômico de frente e de costas. Cada músculo recebe um botão acessível uma única vez
+ * (metade esquerda da primeira vista em que aparece); as outras cópias são clicáveis, mas ficam
+ * fora da leitura de tela.
+ */
 export function BodyFigure({ statuses, selected, onSelect }: BodyFigureProps) {
-  function region(group: string, shapes: readonly Shape[], dx: number, duplicate: boolean) {
-    const status = statuses.find((item) => item.group === group);
+  const statusOf = (id: MuscleId) => statuses.find((item) => item.muscle === id);
+  const named = new Set<MuscleId>();
+
+  function muscle(id: MuscleId, d: string, key: string, accessible: boolean): ReactNode {
+    const status = statusOf(id);
     if (!status) return null;
-    const className = `region level-${status.level}${selected === group ? " is-selected" : ""}`;
+    const className = `muscle level-${status.level}${selected === id ? " is-selected" : ""}`;
     const select = () => {
-      onSelect(group);
+      onSelect(id);
     };
-    if (duplicate) {
-      // Segunda vista do mesmo grupo (Pernas): clicável, mas fora da leitura de tela.
-      return (
-        <g key={`${group}-${String(dx)}`} className={className} aria-hidden="true" onClick={select}>
-          {draw(shapes, dx)}
-        </g>
-      );
+    if (!accessible) {
+      return <path key={key} d={d} className={className} aria-hidden="true" onClick={select} />;
     }
     return (
-      <g
-        key={`${group}-${String(dx)}`}
+      <path
+        key={key}
+        d={d}
         className={className}
         role="button"
         tabIndex={0}
-        aria-label={describeStatus(status)}
-        aria-pressed={selected === group}
+        aria-label={describeMuscle(status)}
+        aria-pressed={selected === id}
         onClick={select}
-        onKeyDown={(event: KeyboardEvent<SVGGElement>) => {
+        onKeyDown={(event: KeyboardEvent<SVGPathElement>) => {
           if (event.key === "Enter" || event.key === " ") {
             event.preventDefault();
             select();
           }
         }}
-      >
-        {draw(shapes, dx)}
+      />
+    );
+  }
+
+  function half(shapes: Partial<Record<MuscleId, string>>, view: string, mirrored: boolean) {
+    const entries = Object.entries(shapes) as [MuscleId, string][];
+    const draw = (list: [MuscleId, string][]) =>
+      list.map(([id, d]) => {
+        const accessible = !mirrored && !named.has(id);
+        if (accessible) named.add(id);
+        return muscle(id, d, `${view}-${mirrored ? "r" : "l"}-${id}`, accessible);
+      });
+    const body = (arm: boolean) =>
+      BODY.map((d, index) =>
+        ARM_BODY.has(index) === arm ? <path key={index} d={d} className="silhouette" /> : null,
+      );
+    return (
+      <>
+        <g transform={ARM_TURN}>
+          {body(true)}
+          {draw(entries.filter(([id]) => ARM_MUSCLES.has(id)))}
+        </g>
+        {body(false)}
+        {draw(entries.filter(([id]) => !ARM_MUSCLES.has(id)))}
+      </>
+    );
+  }
+
+  function view(shapes: Partial<Record<MuscleId, string>>, name: string, offset: number) {
+    return (
+      <g transform={`translate(${String(offset)} 0)`}>
+        {half(shapes, name, false)}
+        <g transform="translate(200 0) scale(-1 1)">{half(shapes, name, true)}</g>
+        <text x={100} y={466} textAnchor="middle" aria-hidden="true">
+          {name}
+        </text>
       </g>
     );
   }
 
   return (
-    <svg className="body-figure" viewBox="0 0 190 206" aria-label="Boneco de frente e de costas">
-      <g className="neutral" aria-hidden="true">
-        {draw(NEUTRAL, 0)}
-        {draw(BACK_NEUTRAL, BACK_X)}
-      </g>
-      {Object.entries(FRONT).map(([group, shapes]) => region(group, shapes, 0, false))}
-      {Object.entries(BACK).map(([group, shapes]) => region(group, shapes, BACK_X, group in FRONT))}
-      <text x={45} y={203} textAnchor="middle" aria-hidden="true">
-        Frente
-      </text>
-      <text x={45 + BACK_X} y={203} textAnchor="middle" aria-hidden="true">
-        Costas
-      </text>
+    <svg
+      className="body-figure"
+      viewBox={`${String(VIEW_X)} 0 ${String(VIEW_W * 2)} 476`}
+      role="group"
+      aria-label="Boneco de frente e de costas"
+    >
+      {view(FRONT, "Frente", 0)}
+      {view(BACK, "Costas", VIEW_W)}
     </svg>
   );
 }
