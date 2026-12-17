@@ -62,15 +62,6 @@ export function Home({ onStart, onPlan, onEditPlan, userId = null }: HomeProps) 
             setGoal(value);
           }}
         />
-        <CoachCard userId={userId} />
-        <article className="card">
-          <h3>Sessões na semana</h3>
-          <p className="big" aria-label={`${String(weekRuns.length)} sessões nos últimos 7 dias`}>
-            {String(weekRuns.length)}
-          </p>
-          <p className="hint">Últimos 7 dias</p>
-        </article>
-
         {review ? (
           <RetrospectiveCard
             review={review}
@@ -81,6 +72,14 @@ export function Home({ onStart, onPlan, onEditPlan, userId = null }: HomeProps) 
           />
         ) : null}
         <BodyMapCard weeklyGoal={goal} onEditPlan={onEditPlan} />
+        <CoachCard userId={userId} />
+        <article className="card">
+          <h3>Sessões na semana</h3>
+          <p className="big" aria-label={`${String(weekRuns.length)} sessões nos últimos 7 dias`}>
+            {String(weekRuns.length)}
+          </p>
+          <p className="hint">Últimos 7 dias</p>
+        </article>
 
         <article className="card next-workout">
           <h3>Próximo treino sugerido</h3>
