@@ -22,7 +22,7 @@ describe("catálogo de exercícios", () => {
     }
   });
 
-  it("cada grupo tem de 5 a 8 exercícios e todo exercício está num grupo", () => {
+  it("cada grupo tem de 5 a 12 exercícios e todo exercício está num grupo", () => {
     expect(MUSCLE_GROUPS).toEqual([
       "Peito",
       "Costas",
@@ -36,7 +36,7 @@ describe("catálogo de exercícios", () => {
     for (const group of MUSCLE_GROUPS) {
       const count = EXERCISE_LIBRARY.filter((exercise) => exercise.muscleGroup === group).length;
       expect(count, group).toBeGreaterThanOrEqual(5);
-      expect(count, group).toBeLessThanOrEqual(8);
+      expect(count, group).toBeLessThanOrEqual(12);
     }
     for (const exercise of EXERCISE_LIBRARY) {
       expect(MUSCLE_GROUPS).toContain(exercise.muscleGroup);
@@ -60,5 +60,24 @@ describe("alternativesFor", () => {
 
   it("id desconhecido não tem alternativas", () => {
     expect(alternativesFor("nao-existe")).toEqual([]);
+  });
+});
+
+describe("catálogo: músculos detalhados", () => {
+  it("tem os exercícios novos dos músculos detalhados", () => {
+    const novos: Record<string, string> = {
+      "panturrilha-sentada": "Pernas",
+      "panturrilha-leg-press": "Pernas",
+      "cadeira-adutora": "Pernas",
+      "agachamento-sumo": "Pernas",
+      hiperextensao: "Costas",
+      "rosca-punho": "Bíceps",
+      "rosca-inversa": "Bíceps",
+      "rotacao-externa": "Ombros",
+      "prancha-lateral": "Abdômen",
+    };
+    for (const [id, group] of Object.entries(novos)) {
+      expect(EXERCISE_LIBRARY.find((exercise) => exercise.id === id)?.muscleGroup, id).toBe(group);
+    }
   });
 });

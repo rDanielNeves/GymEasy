@@ -53,6 +53,7 @@ export const EXERCISE_LIBRARY: readonly Exercise[] = [
   exercise("remada-maquina", "Remada na máquina", "Costas"),
   exercise("barra-fixa", "Barra fixa", "Costas"),
   exercise("pullover-polia", "Pullover na polia", "Costas"),
+  exercise("hiperextensao", "Hiperextensão lombar", "Costas"),
   // Pernas
   exercise("agachamento", "Agachamento livre", "Pernas"),
   exercise("leg-press", "Leg press", "Pernas"),
@@ -62,6 +63,10 @@ export const EXERCISE_LIBRARY: readonly Exercise[] = [
   exercise("afundo", "Afundo com halteres", "Pernas", "per_side"),
   exercise("agachamento-bulgaro", "Agachamento búlgaro", "Pernas", "per_side"),
   exercise("panturrilha", "Panturrilha em pé", "Pernas"),
+  exercise("panturrilha-sentada", "Panturrilha sentada", "Pernas"),
+  exercise("panturrilha-leg-press", "Panturrilha no leg press", "Pernas"),
+  exercise("cadeira-adutora", "Cadeira adutora", "Pernas"),
+  exercise("agachamento-sumo", "Agachamento sumô", "Pernas"),
   // Glúteos
   exercise("elevacao-pelvica", "Elevação pélvica", "Glúteos"),
   exercise("stiff", "Stiff", "Glúteos"),
@@ -77,6 +82,7 @@ export const EXERCISE_LIBRARY: readonly Exercise[] = [
   exercise("elevacao-frontal", "Elevação frontal", "Ombros", "per_side"),
   exercise("crucifixo-invertido", "Crucifixo invertido", "Ombros", "per_side"),
   exercise("encolhimento", "Encolhimento", "Ombros"),
+  exercise("rotacao-externa", "Rotação externa na polia", "Ombros", "per_side"),
   // Bíceps
   exercise("rosca", "Rosca direta com halteres", "Bíceps", "per_side"),
   exercise("rosca-barra", "Rosca direta com barra", "Bíceps"),
@@ -85,6 +91,8 @@ export const EXERCISE_LIBRARY: readonly Exercise[] = [
   exercise("rosca-scott", "Rosca Scott", "Bíceps"),
   exercise("rosca-polia", "Rosca na polia", "Bíceps"),
   exercise("rosca-concentrada", "Rosca concentrada", "Bíceps", "per_side"),
+  exercise("rosca-punho", "Rosca de punho", "Bíceps"),
+  exercise("rosca-inversa", "Rosca inversa", "Bíceps"),
   // Tríceps
   exercise("triceps-polia", "Tríceps na polia", "Tríceps"),
   exercise("triceps-corda", "Tríceps na corda", "Tríceps"),
@@ -100,6 +108,7 @@ export const EXERCISE_LIBRARY: readonly Exercise[] = [
   exercise("abdominal-polia", "Abdominal na polia", "Abdômen"),
   exercise("abdominal-obliquo", "Abdominal oblíquo", "Abdômen"),
   exercise("abdominal-maquina", "Abdominal na máquina", "Abdômen"),
+  exercise("prancha-lateral", "Prancha lateral", "Abdômen"),
 ];
 
 export function isKnownExercise(exerciseId: string): boolean {
