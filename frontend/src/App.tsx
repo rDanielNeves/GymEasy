@@ -179,7 +179,7 @@ export function App({
       content = <Measurements />;
       break;
     case "history":
-      content = <History />;
+      content = <History userId={userId} />;
       break;
     case "account":
       content = account;

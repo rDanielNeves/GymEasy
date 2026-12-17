@@ -1,4 +1,7 @@
 import { useId, useState } from "react";
+import { pastReviews } from "../state/retrospective.js";
+import { loadWeeklyGoal } from "../state/weekly.js";
+import { RetrospectiveCard } from "./RetrospectiveCard.js";
 import { formatLoad, type DisplayUnit } from "@gymeasy/shared";
 import { ConfirmDelete } from "./ConfirmDelete.js";
 import { HowTo } from "./HowTo.js";
@@ -26,7 +29,12 @@ const PERIOD_DAYS: Readonly<Record<PeriodValue, number | null>> = {
   all: null,
 };
 
-export function History() {
+interface HistoryProps {
+  /** Conta logada; a meta da semana (usada nas retrospectivas) é guardada por pessoa. */
+  readonly userId?: string | null;
+}
+
+export function History({ userId = null }: HistoryProps = {}) {
   const { state, dispatch, now } = useStore();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [unit, setUnit] = useState<DisplayUnit>("kg");
@@ -38,6 +46,13 @@ export function History() {
     b.startedAt.localeCompare(a.startedAt),
   );
   const selected = state.runs.find((run) => run.id === selectedId);
+  const reviews = pastReviews(
+    state.runs,
+    state.workouts,
+    state.exercises,
+    loadWeeklyGoal(userId, state.workouts.length),
+    now(),
+  );
 
   if (selected) {
     return (
@@ -189,6 +204,14 @@ export function History() {
           </li>
         ))}
       </ul>
+      {reviews.length > 0 ? (
+        <section aria-labelledby={`${idPrefix}-retro`}>
+          <h3 id={`${idPrefix}-retro`}>Retrospectivas</h3>
+          {reviews.map((review) => (
+            <RetrospectiveCard key={review.key} review={review} />
+          ))}
+        </section>
+      ) : null}
     </section>
   );
 }
