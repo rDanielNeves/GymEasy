@@ -5,6 +5,7 @@ import { findExercise } from "../state/selectors.js";
 import type { Workout, WorkoutExercise } from "../state/types.js";
 import { HowTo } from "./HowTo.js";
 import { SwapExercise } from "./SwapExercise.js";
+import { WorkloadSummary } from "./WorkloadSummary.js";
 
 interface EditorRow {
   readonly exerciseId: string;
@@ -75,6 +76,22 @@ export function WorkoutEditor({ workout, onDone }: WorkoutEditorProps) {
       { exerciseId: firstExerciseId, plannedSets: "3", targetReps: "10", targetLoadKg: "0" },
     ]);
   }
+
+  /** O rascunho como treino, para o resumo de tamanho acompanhar a edição. */
+  const draft: Workout = {
+    id: workout?.id ?? "novo",
+    name: name.trim(),
+    muscleGroup,
+    exercises: rows.map((row) => {
+      const sets = parseField(row.plannedSets);
+      return {
+        exerciseId: row.exerciseId,
+        plannedSets: Number.isFinite(sets) && sets > 0 ? sets : 0,
+        targetReps: 0,
+        targetLoadKg: 0,
+      };
+    }),
+  };
 
   function handleSave() {
     const problems: string[] = [];
@@ -289,6 +306,8 @@ export function WorkoutEditor({ workout, onDone }: WorkoutEditorProps) {
           </fieldset>
         );
       })}
+
+      <WorkloadSummary workout={draft} />
 
       <div className="actions">
         <button

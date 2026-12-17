@@ -2,6 +2,7 @@ import { useStore } from "../state/store.js";
 import type { Workout } from "../state/types.js";
 import { ConfirmDelete } from "./ConfirmDelete.js";
 import { HowTo } from "./HowTo.js";
+import { WorkloadSummary } from "./WorkloadSummary.js";
 
 interface WorkoutListProps {
   readonly onStart: (workoutId: string) => void;
@@ -51,7 +52,7 @@ export function WorkoutList({ onStart, onEdit, onNew, onPlan }: WorkoutListProps
             {workouts.map((workout) => (
               <li key={workout.id} className="card">
                 <strong>{workout.name}</strong>
-                <span className="muted">{String(workout.exercises.length)} exercício(s)</span>
+                <WorkloadSummary workout={workout} />
                 <div className="actions">
                   <button
                     type="button"
