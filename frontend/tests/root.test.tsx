@@ -13,6 +13,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   window.localStorage.clear();
+  window.history.replaceState(null, "", "/");
 });
 
 describe("acesso à conta", () => {
@@ -36,18 +37,52 @@ describe("acesso à conta", () => {
     expect(screen.getByText("Treino da Ana")).toBeInTheDocument();
   });
 
-  it("cria a conta e entra no app", async () => {
+  it("sem convite, não oferece criar conta", async () => {
+    render(<Root api={fakeApi()} />);
+    expect(await screen.findByRole("heading", { name: "Entrar" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Criar conta" })).not.toBeInTheDocument();
+    expect(screen.getByText(/Peça um link a quem administra o app/)).toBeInTheDocument();
+  });
+
+  it("com link de convite, cria a conta, entra no app e limpa o código do endereço", async () => {
+    window.history.replaceState(null, "", "/#convite=abc123");
     const user = userEvent.setup();
     const api = fakeApi();
     render(<Root api={api} />);
 
-    await user.click(await screen.findByRole("button", { name: "Criar conta" }));
+    expect(await screen.findByRole("heading", { name: "Crie sua conta" })).toBeInTheDocument();
     await user.type(screen.getByLabelText("Nome"), "Ana");
     await user.type(screen.getByLabelText("E-mail"), "ana@exemplo.com");
     await user.type(screen.getByLabelText("Senha"), "senha-forte-123");
     await user.click(screen.getByRole("button", { name: "Criar conta" }));
 
-    expect(api.register).toHaveBeenCalledWith("Ana", "ana@exemplo.com", "senha-forte-123");
+    expect(api.register).toHaveBeenCalledWith(
+      "Ana",
+      "ana@exemplo.com",
+      "senha-forte-123",
+      "abc123",
+    );
+    expect(await screen.findByRole("heading", { name: "Início" })).toBeInTheDocument();
+    expect(window.location.hash).toBe("");
+  });
+
+  it("com link de nova senha, define a senha e entra", async () => {
+    window.history.replaceState(null, "", "/#nova-senha=xyz789");
+    const user = userEvent.setup();
+    const api = fakeApi();
+    render(<Root api={api} />);
+
+    expect(await screen.findByRole("heading", { name: "Nova senha" })).toBeInTheDocument();
+    await user.type(screen.getByLabelText("Nova senha", { selector: "input" }), "nova-senha-456");
+    await user.type(screen.getByLabelText("Repita a nova senha"), "outra-456");
+    await user.click(screen.getByRole("button", { name: "Salvar nova senha" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("estão diferentes");
+    expect(api.resetPassword).not.toHaveBeenCalled();
+
+    await user.clear(screen.getByLabelText("Repita a nova senha"));
+    await user.type(screen.getByLabelText("Repita a nova senha"), "nova-senha-456");
+    await user.click(screen.getByRole("button", { name: "Salvar nova senha" }));
+    expect(api.resetPassword).toHaveBeenCalledWith("xyz789", "nova-senha-456");
     expect(await screen.findByRole("heading", { name: "Início" })).toBeInTheDocument();
   });
 

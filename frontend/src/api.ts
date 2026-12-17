@@ -1,6 +1,8 @@
 import type {
+  FamilyOverview,
   LoadDecisionInput,
   MeasurementEntry,
+  OneTimeCode,
   UserData,
   UserProfile,
   Workout,
@@ -20,7 +22,10 @@ export class ApiError extends Error {
 
 export interface Api {
   me(): Promise<UserProfile | null>;
-  register(name: string, email: string, password: string): Promise<UserProfile>;
+  /** invite: código do convite; só a primeira conta do app dispensa. */
+  register(name: string, email: string, password: string, invite?: string): Promise<UserProfile>;
+  /** Define a nova senha a partir de um link do administrador e já entra. */
+  resetPassword(token: string, newPassword: string): Promise<UserProfile>;
   login(email: string, password: string): Promise<UserProfile>;
   logout(): Promise<void>;
   loadData(): Promise<UserData>;
@@ -34,6 +39,10 @@ export interface Api {
   updateProfile(name: string): Promise<UserProfile>;
   changePassword(currentPassword: string, newPassword: string): Promise<void>;
   deleteAccount(password: string): Promise<void>;
+  family(): Promise<FamilyOverview>;
+  createInvite(): Promise<OneTimeCode>;
+  cancelInvite(id: string): Promise<void>;
+  createResetLink(memberId: string): Promise<OneTimeCode>;
 }
 
 type Fetch = typeof fetch;
@@ -73,7 +82,9 @@ export function createApi(fetchFn: Fetch = (...args) => fetch(...args)): Api {
         throw error;
       }
     },
-    register: (name, email, password) => call("POST", "/auth/register", { name, email, password }),
+    register: (name, email, password, invite) =>
+      call("POST", "/auth/register", { name, email, password, invite }),
+    resetPassword: (token, newPassword) => call("POST", "/auth/reset", { token, newPassword }),
     login: (email, password) => call("POST", "/auth/login", { email, password }),
     logout: () => call("POST", "/auth/logout"),
     loadData: () => call("GET", "/data"),
@@ -88,5 +99,9 @@ export function createApi(fetchFn: Fetch = (...args) => fetch(...args)): Api {
     changePassword: (currentPassword, newPassword) =>
       call("PUT", "/auth/password", { currentPassword, newPassword }),
     deleteAccount: (password) => call("DELETE", "/auth/me", { password }),
+    family: () => call("GET", "/family"),
+    createInvite: () => call("POST", "/family/invites"),
+    cancelInvite: (id) => call("DELETE", `/family/invites/${id}`),
+    createResetLink: (memberId) => call("POST", `/family/members/${memberId}/reset`),
   };
 }

@@ -67,6 +67,36 @@ export interface UserProfile {
   readonly id: string;
   readonly name: string;
   readonly email: string;
+  /** Administra a família: convida pessoas e gera links de nova senha. */
+  readonly isAdmin: boolean;
+}
+
+/** Pessoa com conta no app, como o administrador a vê. */
+export interface FamilyMember {
+  readonly id: string;
+  readonly name: string;
+  readonly email: string;
+  readonly isAdmin: boolean;
+}
+
+/** Convite ainda não usado e dentro do prazo. O código não volta: só aparece ao ser criado. */
+export interface PendingInvite {
+  readonly id: string;
+  /** ISO 8601. */
+  readonly expiresAt: string;
+}
+
+/** Resposta de GET /api/family. */
+export interface FamilyOverview {
+  readonly members: readonly FamilyMember[];
+  readonly invites: readonly PendingInvite[];
+}
+
+/** Código de uso único recém-criado (convite ou nova senha), para montar o link. */
+export interface OneTimeCode {
+  readonly token: string;
+  /** ISO 8601. */
+  readonly expiresAt: string;
 }
 
 /** Corpo de POST /api/decisions. loadKg null significa recusa da sugestão. */

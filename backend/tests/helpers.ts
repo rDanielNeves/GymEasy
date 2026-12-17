@@ -52,9 +52,22 @@ export class Client {
     return response;
   }
 
-  async register(name: string, email: string, password = "senha-forte-123") {
-    const response = await this.request("POST", "/api/auth/register", { name, email, password });
+  /** Cria a conta. Sem convite, só funciona para a primeira conta do banco. */
+  async register(name: string, email: string, password = "senha-forte-123", invite?: string) {
+    const response = await this.request("POST", "/api/auth/register", {
+      name,
+      email,
+      password,
+      ...(invite ? { invite } : {}),
+    });
     if (response.status !== 201) throw new Error(`cadastro falhou: ${String(response.status)}`);
     return response;
+  }
+
+  /** Gera um convite (precisa estar logado como administrador) e devolve o código. */
+  async invite(): Promise<string> {
+    const response = await this.request("POST", "/api/family/invites");
+    if (response.status !== 201) throw new Error(`convite falhou: ${String(response.status)}`);
+    return ((await response.json()) as { token: string }).token;
   }
 }

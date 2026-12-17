@@ -1,6 +1,7 @@
 import { useId, useState, type SyntheticEvent } from "react";
 import type { UserProfile } from "@gymeasy/shared";
 import type { Api } from "../api.js";
+import { FamilySection } from "./FamilySection.js";
 import { friendlyError } from "./messages.js";
 
 interface AccountScreenProps {
@@ -91,7 +92,7 @@ export function AccountScreen({ api, user, onUserChange, onDeleted }: AccountScr
       setCurrentPassword("");
       setNewPassword("");
       setRepeatPassword("");
-      return "Senha trocada. Use a nova senha no próximo login.";
+      return "Senha trocada. Os outros aparelhos logados na sua conta saíram.";
     });
   }
 
@@ -184,6 +185,8 @@ export function AccountScreen({ api, user, onUserChange, onDeleted }: AccountScr
           Trocar senha
         </button>
       </form>
+
+      {user.isAdmin ? <FamilySection api={api} user={user} /> : null}
 
       <form
         className="card danger-zone"

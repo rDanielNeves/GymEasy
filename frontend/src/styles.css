@@ -943,3 +943,51 @@ fieldset.exercise .hint {
 .rest-timer > .actions button {
   padding-inline: 0.85rem;
 }
+
+/* Família (Minha conta, só para quem administra). */
+.card > h4 {
+  margin: 0.75rem 0 0;
+}
+
+.link-box {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.75rem;
+  border-left: 3px solid var(--accent);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  background: var(--surface-raised);
+}
+
+.link-box input {
+  font-size: 0.85rem;
+}
+
+.link-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.family-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.family-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.6rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.family-list li:last-child {
+  border-bottom: 0;
+}
+
+.family-list .muted {
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}

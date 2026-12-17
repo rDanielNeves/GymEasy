@@ -109,3 +109,46 @@ describe("Minha conta", () => {
     ]);
   });
 });
+
+describe("Família", () => {
+  const ADMIN = { ...ANA, isAdmin: true };
+  const BIA = { id: "u-2", name: "Bia", email: "bia@exemplo.com", isAdmin: false };
+
+  it("só aparece para quem administra", async () => {
+    await openAccount();
+    expect(screen.queryByRole("heading", { name: "Família" })).not.toBeInTheDocument();
+  });
+
+  it("gera convite e mostra o link para enviar", async () => {
+    const { user, api } = await openAccount({ me: () => Promise.resolve(ADMIN) });
+    expect(await screen.findByRole("heading", { name: "Família" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Gerar convite" }));
+    expect(api.createInvite).toHaveBeenCalled();
+    const link = await screen.findByLabelText("Link para enviar");
+    expect(link).toHaveValue(`${window.location.origin}/#convite=codigo-123`);
+  });
+
+  it("gera link de nova senha para outra pessoa e cancela convite pendente", async () => {
+    const { user, api } = await openAccount({
+      me: () => Promise.resolve(ADMIN),
+      family: vi.fn<Api["family"]>().mockResolvedValue({
+        members: [ADMIN, BIA],
+        invites: [{ id: "i-1", expiresAt: "2026-12-24T12:00:00.000Z" }],
+      }),
+    });
+
+    expect(await screen.findByText("Bia")).toBeInTheDocument();
+    // Para si mesmo não há botão: quem administra troca a própria senha no formulário acima.
+    expect(screen.getAllByRole("button", { name: /Gerar link de nova senha/ })).toHaveLength(1);
+
+    await user.click(screen.getByRole("button", { name: "Gerar link de nova senha para Bia" }));
+    expect(api.createResetLink).toHaveBeenCalledWith("u-2");
+    expect(await screen.findByLabelText("Link para enviar")).toHaveValue(
+      `${window.location.origin}/#nova-senha=codigo-123`,
+    );
+
+    await user.click(screen.getByRole("button", { name: /Cancelar convite/ }));
+    expect(api.cancelInvite).toHaveBeenCalledWith("i-1");
+  });
+});

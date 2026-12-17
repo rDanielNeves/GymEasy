@@ -31,6 +31,14 @@ export const registerSchema = z.object({
   name: personName,
   email: z.string().trim().toLowerCase().max(200).pipe(z.email("e-mail inválido")),
   password: newPassword,
+  /** Código do convite. Só a primeira conta do app dispensa convite. */
+  invite: z.string().max(200).optional(),
+});
+
+/** Nova senha a partir de um link gerado pelo administrador. */
+export const resetSchema = z.object({
+  token: z.string().max(200),
+  newPassword,
 });
 
 export const profileSchema = z.object({ name: personName });

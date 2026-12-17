@@ -163,7 +163,7 @@ describe("isolamento entre usuários", () => {
     await ana.request("POST", "/api/runs", runBody(workoutId));
 
     const bia = new Client(ctx.app);
-    await bia.register("Bia", "bia@exemplo.com");
+    await bia.register("Bia", "bia@exemplo.com", undefined, await ana.invite());
     expect(await dataOf(bia)).toEqual({ workouts: [], runs: [], measurements: [], decidedAt: {} });
 
     const hijack = await bia.request("PUT", `/api/workouts/${workoutId}`, {
@@ -244,7 +244,7 @@ describe("exclusão", () => {
     await ana.request("POST", "/api/measurements", entry);
 
     const bia = new Client(ctx.app);
-    await bia.register("Bia", "bia@exemplo.com");
+    await bia.register("Bia", "bia@exemplo.com", undefined, await ana.invite());
     expect((await bia.request("DELETE", `/api/workouts/${workoutId}`)).status).toBe(404);
     expect((await bia.request("DELETE", `/api/runs/${run.id}`)).status).toBe(404);
     expect((await bia.request("DELETE", `/api/measurements/${entry.id}`)).status).toBe(404);

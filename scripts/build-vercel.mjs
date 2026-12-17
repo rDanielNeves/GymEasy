@@ -56,12 +56,40 @@ writeFileSync(
   ),
 );
 
+// Tudo vem do próprio domínio (scripts, estilos, fontes, ícones e a API): o resto é bloqueado.
+// Se um dia entrar algo de fora (fonte, análise de uso), ele precisa ser liberado aqui.
+const CONTENT_SECURITY_POLICY = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self'",
+  "img-src 'self' data:",
+  "font-src 'self'",
+  "connect-src 'self'",
+  "manifest-src 'self'",
+  "worker-src 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join("; ");
+
+const SECURITY_HEADERS = {
+  "content-security-policy": CONTENT_SECURITY_POLICY,
+  "strict-transport-security": "max-age=31536000",
+  "x-content-type-options": "nosniff",
+  "x-frame-options": "DENY",
+  "referrer-policy": "no-referrer",
+  "permissions-policy": "camera=(), microphone=(), geolocation=(), payment=()",
+};
+
 writeFileSync(
   `${out}/config.json`,
   JSON.stringify(
     {
       version: 3,
       routes: [
+        // Cabeçalhos de segurança em todas as respostas, do site e da API.
+        { src: "^/(.*)$", headers: SECURITY_HEADERS, continue: true },
         // Arquivos de /assets têm o hash no nome: cache longo.
         {
           src: "^/assets/(.*)$",

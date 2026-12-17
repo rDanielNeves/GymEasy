@@ -1,4 +1,4 @@
-import type { UserProfile } from "@gymeasy/shared";
+import type { FamilyOverview, OneTimeCode, UserProfile } from "@gymeasy/shared";
 import { Hono, type Context } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { sign, verify } from "hono/jwt";
@@ -24,9 +24,11 @@ import {
   passwordChangeSchema,
   profileSchema,
   registerSchema,
+  resetSchema,
   runSchema,
   workoutSchema,
 } from "./schemas.js";
+import { hashToken, INVITE_DAYS, newToken, RESET_MINUTES } from "./tokens.js";
 
 export const SESSION_COOKIE = "gymeasy_session";
 const SESSION_DAYS = 30;
@@ -39,7 +41,10 @@ export interface AppOptions {
   readonly secureCookies: boolean;
 }
 
-type Env = { Variables: { userId: string } };
+type Env = { Variables: { userId: string; isAdmin: boolean } };
+
+/** Convite ou link de nova senha usado, vencido ou inexistente. */
+class InvalidCodeError extends Error {}
 
 async function parseBody<T extends z.ZodType>(
   c: Context,
@@ -76,14 +81,27 @@ function saveResponse(c: Context, result: SaveResult, created: boolean): Respons
 const UUID = /^[0-9a-f-]{36}$/i;
 
 /** Rotas sem sessão. As demais, inclusive as de /auth/me e /auth/password, exigem login. */
-const PUBLIC_PATHS = new Set(["/api/auth/register", "/api/auth/login", "/api/auth/logout"]);
+const PUBLIC_PATHS = new Set([
+  "/api/auth/register",
+  "/api/auth/login",
+  "/api/auth/logout",
+  "/api/auth/reset",
+]);
+
+const INVALID_INVITE = "convite inválido ou vencido. Peça um novo convite a quem administra o app.";
+const INVALID_RESET = "link inválido ou vencido. Peça um novo link a quem administra o app.";
 
 export function createApp({ prisma, jwtSecret, secureCookies }: AppOptions) {
   const app = new Hono<Env>().basePath("/api");
 
-  async function startSession(c: Context, userId: string) {
+  /** A sessão leva a versão da senha: trocar a senha invalida as sessões dos outros aparelhos. */
+  async function startSession(c: Context, user: { id: string; sessionVersion: number }) {
     const token = await sign(
-      { sub: userId, exp: Math.floor(Date.now() / 1000) + SESSION_SECONDS },
+      {
+        sub: user.id,
+        ver: user.sessionVersion,
+        exp: Math.floor(Date.now() / 1000) + SESSION_SECONDS,
+      },
       jwtSecret,
       "HS256",
     );
@@ -96,10 +114,16 @@ export function createApp({ prisma, jwtSecret, secureCookies }: AppOptions) {
     });
   }
 
-  const profile = (user: { id: string; name: string; email: string }): UserProfile => ({
+  const profile = (user: {
+    id: string;
+    name: string;
+    email: string;
+    isAdmin: boolean;
+  }): UserProfile => ({
     id: user.id,
     name: user.name,
     email: user.email,
+    isAdmin: user.isAdmin,
   });
 
   // ---- Contas ----
@@ -107,16 +131,38 @@ export function createApp({ prisma, jwtSecret, secureCookies }: AppOptions) {
   app.post("/auth/register", async (c) => {
     const parsed = await parseBody(c, registerSchema);
     if (!parsed.ok) return parsed.response;
-    const { name, email, password } = parsed.data;
+    const { name, email, password, invite } = parsed.data;
+    // Só a primeira conta do app nasce sem convite, e vira a administradora.
+    const firstAccount = (await prisma.user.count()) === 0;
+    const now = new Date();
+    const inviteRow =
+      firstAccount || !invite
+        ? null
+        : await prisma.invite.findFirst({
+            where: { tokenHash: hashToken(invite), usedAt: null, expiresAt: { gt: now } },
+          });
+    // O convite é conferido antes do e-mail: sem convite, ninguém descobre quem tem conta.
+    if (!firstAccount && !inviteRow) return c.json({ error: INVALID_INVITE }, 403);
+
     const taken = c.json({ error: "este e-mail já tem cadastro" }, 409);
     if (await prisma.user.findUnique({ where: { email } })) return taken;
+    const passwordHash = await hashPassword(password);
     try {
-      const user = await prisma.user.create({
-        data: { name, email, passwordHash: await hashPassword(password) },
+      const user = await prisma.$transaction(async (tx) => {
+        if (inviteRow) {
+          // Dois cadastros com o mesmo convite ao mesmo tempo: só um consegue marcá-lo.
+          const { count } = await tx.invite.updateMany({
+            where: { id: inviteRow.id, usedAt: null },
+            data: { usedAt: now },
+          });
+          if (count === 0) throw new InvalidCodeError();
+        }
+        return tx.user.create({ data: { name, email, passwordHash, isAdmin: firstAccount } });
       });
-      await startSession(c, user.id);
+      await startSession(c, user);
       return c.json(profile(user), 201);
     } catch (error) {
+      if (error instanceof InvalidCodeError) return c.json({ error: INVALID_INVITE }, 403);
       // Dois cadastros simultâneos com o mesmo e-mail: o índice único do banco decide.
       if (isUniqueViolation(error)) return taken;
       throw error;
@@ -129,8 +175,37 @@ export function createApp({ prisma, jwtSecret, secureCookies }: AppOptions) {
     const user = await prisma.user.findUnique({ where: { email: parsed.data.email } });
     const valid = await verifyPassword(parsed.data.password, user?.passwordHash ?? DUMMY_HASH);
     if (!user || !valid) return c.json({ error: "e-mail ou senha incorretos" }, 401);
-    await startSession(c, user.id);
+    await startSession(c, user);
     return c.json(profile(user));
+  });
+
+  app.post("/auth/reset", async (c) => {
+    const parsed = await parseBody(c, resetSchema);
+    if (!parsed.ok) return parsed.response;
+    const now = new Date();
+    const reset = await prisma.passwordReset.findFirst({
+      where: { tokenHash: hashToken(parsed.data.token), usedAt: null, expiresAt: { gt: now } },
+    });
+    if (!reset) return c.json({ error: INVALID_RESET }, 400);
+    const passwordHash = await hashPassword(parsed.data.newPassword);
+    try {
+      const user = await prisma.$transaction(async (tx) => {
+        const { count } = await tx.passwordReset.updateMany({
+          where: { id: reset.id, usedAt: null },
+          data: { usedAt: now },
+        });
+        if (count === 0) throw new InvalidCodeError();
+        return tx.user.update({
+          where: { id: reset.userId },
+          data: { passwordHash, sessionVersion: { increment: 1 } },
+        });
+      });
+      await startSession(c, user);
+      return c.json(profile(user));
+    } catch (error) {
+      if (error instanceof InvalidCodeError) return c.json({ error: INVALID_RESET }, 400);
+      throw error;
+    }
   });
 
   app.post("/auth/logout", (c) => {
@@ -147,7 +222,15 @@ export function createApp({ prisma, jwtSecret, secureCookies }: AppOptions) {
     try {
       const payload = await verify(token, jwtSecret, "HS256");
       if (typeof payload.sub !== "string") throw new Error("token sem usuário");
+      // Sessões de antes da versão existir valem como versão 0.
+      const version = typeof payload.ver === "number" ? payload.ver : 0;
+      const user = await prisma.user.findUnique({
+        where: { id: payload.sub },
+        select: { sessionVersion: true, isAdmin: true },
+      });
+      if (user?.sessionVersion !== version) throw new Error("sessão encerrada");
       c.set("userId", payload.sub);
+      c.set("isAdmin", user.isAdmin);
     } catch {
       return c.json({ error: "sessão expirada, faça login novamente" }, 401);
     }
@@ -181,10 +264,15 @@ export function createApp({ prisma, jwtSecret, secureCookies }: AppOptions) {
       // 400, e não 401: a sessão continua válida, só a senha atual está errada.
       return c.json({ error: "senha atual incorreta" }, 400);
     }
-    await prisma.user.update({
+    const updated = await prisma.user.update({
       where: { id: user.id },
-      data: { passwordHash: await hashPassword(parsed.data.newPassword) },
+      data: {
+        passwordHash: await hashPassword(parsed.data.newPassword),
+        sessionVersion: { increment: 1 },
+      },
     });
+    // Este aparelho continua logado; os outros saem.
+    await startSession(c, updated);
     return c.body(null, 204);
   });
 
@@ -196,10 +284,77 @@ export function createApp({ prisma, jwtSecret, secureCookies }: AppOptions) {
     if (!(await verifyPassword(parsed.data.password, user.passwordHash))) {
       return c.json({ error: "senha incorreta" }, 400);
     }
-    // Treinos, sessões, medidas e decisões saem junto (ON DELETE CASCADE).
-    await prisma.user.delete({ where: { id: user.id } });
+    await prisma.$transaction(async (tx) => {
+      // Treinos, sessões, medidas, decisões e convites saem junto (ON DELETE CASCADE).
+      await tx.user.delete({ where: { id: user.id } });
+      if (!user.isAdmin || (await tx.user.count({ where: { isAdmin: true } })) > 0) return;
+      // Sem administrador, a conta mais antiga assume, para a família não ficar sem convites.
+      const oldest = await tx.user.findFirst({ orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
+      if (oldest) await tx.user.update({ where: { id: oldest.id }, data: { isAdmin: true } });
+    });
     deleteCookie(c, SESSION_COOKIE, { path: "/" });
     return c.body(null, 204);
+  });
+
+  // ---- Família (só o administrador) ----
+
+  const adminOnly = async (c: Context<Env>, next: () => Promise<void>) => {
+    if (!c.get("isAdmin"))
+      return c.json({ error: "só quem administra o app pode fazer isso" }, 403);
+    return next();
+  };
+  app.use("/family", adminOnly);
+  app.use("/family/*", adminOnly);
+
+  app.get("/family", async (c) => {
+    const [members, invites] = await Promise.all([
+      prisma.user.findMany({ orderBy: [{ createdAt: "asc" }, { id: "asc" }] }),
+      prisma.invite.findMany({
+        where: { usedAt: null, expiresAt: { gt: new Date() } },
+        orderBy: { createdAt: "asc" },
+      }),
+    ]);
+    const overview: FamilyOverview = {
+      members: members.map(profile),
+      invites: invites.map((invite) => ({
+        id: invite.id,
+        expiresAt: invite.expiresAt.toISOString(),
+      })),
+    };
+    return c.json(overview);
+  });
+
+  app.post("/family/invites", async (c) => {
+    const { token, tokenHash } = newToken();
+    const expiresAt = new Date(Date.now() + INVITE_DAYS * 24 * 60 * 60 * 1000);
+    await prisma.invite.create({ data: { tokenHash, expiresAt, createdById: c.get("userId") } });
+    const code: OneTimeCode = { token, expiresAt: expiresAt.toISOString() };
+    return c.json(code, 201);
+  });
+
+  app.delete("/family/invites/:id", async (c) => {
+    const id = c.req.param("id");
+    if (!UUID.test(id)) return c.json({ error: "id inválido" }, 400);
+    const { count } = await prisma.invite.deleteMany({ where: { id, usedAt: null } });
+    if (count === 0) return c.json({ error: "convite não encontrado" }, 404);
+    return c.body(null, 204);
+  });
+
+  app.post("/family/members/:id/reset", async (c) => {
+    const userId = c.req.param("id");
+    if (!UUID.test(userId)) return c.json({ error: "id inválido" }, 400);
+    if (!(await prisma.user.findUnique({ where: { id: userId } }))) {
+      return c.json({ error: "pessoa não encontrada" }, 404);
+    }
+    const { token, tokenHash } = newToken();
+    const expiresAt = new Date(Date.now() + RESET_MINUTES * 60 * 1000);
+    await prisma.$transaction([
+      // Só o link mais novo vale.
+      prisma.passwordReset.deleteMany({ where: { userId, usedAt: null } }),
+      prisma.passwordReset.create({ data: { tokenHash, expiresAt, userId } }),
+    ]);
+    const code: OneTimeCode = { token, expiresAt: expiresAt.toISOString() };
+    return c.json(code, 201);
   });
 
   app.get("/data", async (c) => c.json(await loadUserData(prisma, c.get("userId"))));

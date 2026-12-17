@@ -35,6 +35,7 @@ describe("contas", () => {
       name: "Outra",
       email: "ANA@exemplo.com",
       password: "outra-senha-123",
+      invite: await client.invite(),
     });
     expect(again.status).toBe(409);
   });
