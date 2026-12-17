@@ -62,8 +62,11 @@ Três partes, construídas nesta ordem:
 - **Aviso**: quando a estimativa passa de 60 min. Uma dica só, a primeira regra que se aplicar:
   1. O treino tem grupos que também estão em outro treino: "Ombros e Tríceps já estão nos treinos
      D e E. Sem eles, este treino cai para 12 séries, ~25 min."
-  2. O treino tem 3 grupos ou mais: "Divida em dois: Peito num dia, Ombros e Tríceps em outro."
-  3. Caso contrário: "Reduza para 3 séries por exercício: fica com N séries, ~M min."
+  2. O treino tem 2 grupos ou mais: "Divida em dois: Peito num dia, Ombros e Tríceps em outro."
+  3. Se 3 séries por exercício encurtar o treino: "Reduza para 3 séries por exercício: fica com N
+     séries, ~M min."
+  4. Caso contrário: "Tire N exercícios para ficar em ~M min." (revisão final: a regra 3 sozinha
+     podia sugerir algo que não encurtava nada)
 - É só um aviso; nada é mudado automaticamente.
 
 ## Parte 2 — Bonecos ideal e real (Início)

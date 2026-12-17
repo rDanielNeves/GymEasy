@@ -80,13 +80,29 @@ export function splitTip(
     );
   }
 
-  // 2. Três grupos ou mais: dividir em dois.
-  if (load.groups.length >= 3) {
+  // 2. Dois grupos ou mais: dividir em dois.
+  if (load.groups.length >= 2) {
     const [first, ...restGroups] = load.groups;
     return `Divida em dois: ${first ?? ""} num dia, ${joinPt(restGroups)} em outro.`;
   }
 
-  // 3. Menos séries por exercício.
+  // 3. Menos séries por exercício, se isso de fato encurta o treino.
   const reduced = workout.exercises.length * 3;
-  return `Reduza para 3 séries por exercício: fica com ${String(reduced)} séries, ~${String(minutesFor(reduced))} min.`;
+  if (reduced < load.sets) {
+    return `Reduza para 3 séries por exercício: fica com ${String(reduced)} séries, ~${String(minutesFor(reduced))} min.`;
+  }
+
+  // 4. Já são poucas séries por exercício: tirar exercícios, do último para o primeiro.
+  let sets = load.sets;
+  let removed = 0;
+  for (const item of [...workout.exercises].reverse()) {
+    if (minutesFor(sets) <= LONG_WORKOUT_MINUTES) break;
+    sets -= item.plannedSets;
+    removed++;
+  }
+  return `Tire ${count(removed, "exercício", "exercícios")} para ficar em ~${String(minutesFor(sets))} min.`;
+}
+
+function count(value: number, one: string, many: string): string {
+  return `${String(value)} ${value === 1 ? one : many}`;
 }

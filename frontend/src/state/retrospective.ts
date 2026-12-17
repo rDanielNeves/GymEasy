@@ -78,8 +78,16 @@ export function reviewMonth(
   year: number,
   month: number,
 ): MonthReview {
-  const days = new Date(year, month + 1, 0).getDate();
   const monthRuns = runs.filter((run) => inMonth(run, year, month));
+  // No mês do primeiro treino, os dias contam a partir dele: quem começou no dia 24 não é
+  // cobrado pelo mês inteiro.
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const first = Math.min(...runs.map((run) => new Date(run.startedAt).getTime()));
+  const firstDate = new Date(first);
+  const days =
+    Number.isFinite(first) && firstDate.getFullYear() === year && firstDate.getMonth() === month
+      ? daysInMonth - firstDate.getDate() + 1
+      : daysInMonth;
 
   const real = new Map<string, number>();
   for (const run of monthRuns) {
@@ -104,6 +112,12 @@ export function reviewMonth(
   });
   const rated = groups.filter((item) => item.percent !== null);
   const descending = [...rated].sort((a, b) => (b.percent ?? 0) - (a.percent ?? 0));
+  // "Mais treinados" só a partir de 100% do plano; "menos treinados" são os demais.
+  const top = descending.filter((item) => (item.percent ?? 0) >= 100).slice(0, 2);
+  const bottom = [...descending]
+    .reverse()
+    .filter((item) => !top.includes(item))
+    .slice(0, 2);
 
   const base = {
     key: monthKey(year, month),
@@ -114,11 +128,8 @@ export function reviewMonth(
     sessions: monthRuns.length,
     expectedSessions: Math.round((weeklyGoal * days) / 7),
     groups,
-    top: descending.slice(0, 2).map((item) => item.group),
-    bottom: [...descending]
-      .reverse()
-      .slice(0, 2)
-      .map((item) => item.group),
+    top: top.map((item) => item.group),
+    bottom: bottom.map((item) => item.group),
   };
   return { ...base, tip: tipFor(base, workouts, exercises, weeklyGoal) };
 }

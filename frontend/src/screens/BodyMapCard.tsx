@@ -77,7 +77,7 @@ export function BodyMapCard({ weeklyGoal, onEditPlan }: BodyMapCardProps) {
               </li>
             ))}
           </ul>
-          <p>{summaryLine(statuses)}</p>
+          <p>{mode === "real" ? summaryLine(real, ideal) : summaryLine(ideal)}</p>
         </>
       )}
 

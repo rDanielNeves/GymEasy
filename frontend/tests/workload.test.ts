@@ -109,6 +109,29 @@ describe("splitTip", () => {
   });
 });
 
+describe("splitTip: dicas que de fato encurtam", () => {
+  it("com 2 grupos, divide em dois", () => {
+    const two = workout(
+      "PT",
+      Array.from({ length: 10 }, (_, index): [string, number] => [
+        index < 5 ? "supino" : "triceps-polia",
+        3,
+      ]),
+    );
+    expect(splitTip(two, [], EXERCISE_LIBRARY)).toBe(
+      "Divida em dois: Peito num dia, Tríceps em outro.",
+    );
+  });
+
+  it("um grupo já com poucas séries: sugere tirar exercícios", () => {
+    const many = workout(
+      "M",
+      Array.from({ length: 15 }, (): [string, number] => ["supino", 2]),
+    );
+    expect(splitTip(many, [], EXERCISE_LIBRARY)).toBe("Tire 1 exercício para ficar em ~60 min.");
+  });
+});
+
 describe("joinPt", () => {
   it("junta com vírgulas e 'e'", () => {
     expect(joinPt(["a"])).toBe("a");

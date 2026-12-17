@@ -105,9 +105,29 @@ export function bySets(list: readonly GroupStatus[]): GroupStatus[] {
   return [...list].sort((a, b) => a.sets - b.sets || order(a.group) - order(b.group));
 }
 
-/** Uma frase sobre o grupo mais fora da faixa. */
-export function summaryLine(list: readonly GroupStatus[]): string {
+/**
+ * Uma frase sobre o grupo mais fora da faixa. No Real, `planned` é o Ideal: a semana ainda está
+ * em andamento, então o atraso só é citado para grupos do plano, frente ao planejado.
+ */
+export function summaryLine(
+  list: readonly GroupStatus[],
+  planned?: readonly GroupStatus[],
+): string {
   const sorted = bySets(list);
+  if (planned) {
+    const most = sorted[sorted.length - 1];
+    if (most?.level === "high") {
+      return `${most.group} passou da faixa: ${String(most.sets)} séries (${String(most.percent)}%).`;
+    }
+    const plannedOf = (group: string) => planned.find((item) => item.group === group)?.sets ?? 0;
+    const behind = sorted
+      .filter((item) => plannedOf(item.group) > 0 && item.sets < plannedOf(item.group))
+      .sort((a, b) => a.sets / plannedOf(a.group) - b.sets / plannedOf(b.group))[0];
+    if (behind) {
+      return `${behind.group}, até agora: ${String(behind.sets)} de ${String(plannedOf(behind.group))} séries planejadas.`;
+    }
+    return "Semana em dia com o plano. Boa!";
+  }
   const most = sorted[sorted.length - 1];
   if (most?.level === "high") {
     return `${most.group} passou da faixa: ${String(most.sets)} séries (${String(most.percent)}%).`;

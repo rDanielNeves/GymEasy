@@ -57,8 +57,10 @@ function november(sessions: number, peito: number, gluteos: number): WorkoutRun[
   );
 }
 
+/** Um treino antigo (setembro): novembro não é o primeiro mês, então conta o mês inteiro. */
+const OLD = run(new Date(2026, 8, 1, 10));
 const review = (runs: WorkoutRun[], plan: Workout[] = PLAN) =>
-  reviewMonth(runs, plan, EXERCISE_LIBRARY, GOAL, 2026, 10);
+  reviewMonth([OLD, ...runs], plan, EXERCISE_LIBRARY, GOAL, 2026, 10);
 
 describe("reviewMonth", () => {
   it("conta treinos, compara com o plano e nomeia o mês", () => {
@@ -74,8 +76,26 @@ describe("reviewMonth", () => {
       percent: 58,
     });
     expect(result.groups.find((item) => item.group === "Costas")?.percent).toBeNull();
-    expect(result.top).toEqual(["Peito", "Glúteos"]);
+    // Peito 99% e Glúteos 58%: nenhum passou de 100%, então ninguém é "mais treinado".
+    expect(result.top).toEqual([]);
     expect(result.bottom).toEqual(["Glúteos", "Peito"]);
+  });
+
+  it("um grupo não aparece em mais e menos treinados ao mesmo tempo", () => {
+    const result = review(november(9, 26, 10));
+    expect(result.top).toEqual(["Peito"]);
+    expect(result.bottom).toEqual(["Glúteos"]);
+  });
+
+  it("no primeiro mês, conta a partir do primeiro treino", () => {
+    // Começou em 24/11: 7 dias de novembro → 2 treinos esperados com meta 2.
+    const runs = [24, 26, 28].map((day) =>
+      run(new Date(2026, 10, day, 10), { supino: 2, stiff: 2 }),
+    );
+    const result = reviewMonth(runs, PLAN, EXERCISE_LIBRARY, GOAL, 2026, 10);
+    expect(result.expectedSessions).toBe(2);
+    expect(result.groups.find((item) => item.group === "Peito")?.ideal).toBe(4);
+    expect(result.tip).not.toMatch(/treinos esperados/);
   });
 
   it("regra 1: poucos treinos", () => {

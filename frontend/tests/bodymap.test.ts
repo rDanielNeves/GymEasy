@@ -212,4 +212,10 @@ describe("ordem e resumo", () => {
       "Todos os grupos na faixa. Boa!",
     );
   });
+
+  it("no Real, só olha os grupos do plano e diz que é até agora", () => {
+    const real = [status("Peito", 6), status("Pernas", 0), status("Abdômen", 0)];
+    const planned = [status("Peito", 12), status("Pernas", 14), status("Abdômen", 0)];
+    expect(summaryLine(real, planned)).toBe("Pernas, até agora: 0 de 14 séries planejadas.");
+  });
 });
