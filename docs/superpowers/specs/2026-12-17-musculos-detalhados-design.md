@@ -41,18 +41,17 @@ Nome e função de cada um vêm do esboço aprovado
 
 ## Exercícios novos (9)
 
-| Exercício | Grupo | Principais |
-|---|---|---|
-| Panturrilha sentada | Pernas | sóleo |
-| Panturrilha no leg press | Pernas | gastrocnêmio |
-| Cadeira adutora | Pernas | adutores |
-| Agachamento sumô | Pernas | adutores, glúteo máximo, quadríceps |
-| Hiperextensão lombar | Costas | lombar |
-| Rosca de punho | Bíceps | flexores do antebraço |
-| Rosca inversa | Bíceps | braquiorradial, extensores do antebraço |
-| Rotação externa na polia | Ombros | infraespinhal |
-| Prancha lateral | Abdômen | oblíquo |
-
+| Exercício                | Grupo   | Principais                              |
+| ------------------------ | ------- | --------------------------------------- |
+| Panturrilha sentada      | Pernas  | sóleo                                   |
+| Panturrilha no leg press | Pernas  | gastrocnêmio                            |
+| Cadeira adutora          | Pernas  | adutores                                |
+| Agachamento sumô         | Pernas  | adutores, glúteo máximo, quadríceps     |
+| Hiperextensão lombar     | Costas  | lombar                                  |
+| Rosca de punho           | Bíceps  | flexores do antebraço                   |
+| Rosca inversa            | Bíceps  | braquiorradial, extensores do antebraço |
+| Rotação externa na polia | Ombros  | infraespinhal                           |
+| Prancha lateral          | Abdômen | oblíquo                                 |
 
 ## Decisões
 

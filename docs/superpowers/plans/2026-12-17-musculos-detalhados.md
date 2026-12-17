@@ -31,10 +31,12 @@
 ### Task 1: Músculos e catálogo (shared)
 
 **Files:**
+
 - Create: `shared/src/muscles.ts`; Modify: `shared/src/catalog.ts`, `shared/src/index.ts`
 - Test: `shared/tests/muscles.test.ts`, `shared/tests/catalog.test.ts`
 
 **Interfaces:**
+
 - Produces: `type MuscleId` (união dos 36 ids do esboço: ecm, trapsup, trapmed, trapinf, deltant, deltlat, deltpost, peitclav, peitest, serratil, infra, redondo, dorsal, lombar, biceps, braquial, tricepslong, tricepslat, braquiorr, flexores, extensores, reto, obliquo, glutmed, glutmax, tfl, sartorio, adutores, retofem, vastolat, vastomed, bicfem, semit, tibial, gastro, soleo); `interface Muscle { id; name; fn; note?: string }`; `MUSCLES: readonly Muscle[]`; `EXERCISE_MUSCLES: Readonly<Record<string, { primary: readonly MuscleId[]; secondary: readonly MuscleId[] }>>`; `musclesOf(exerciseId): {primary, secondary} | undefined`; `exercisesForMuscle(muscleId): { primary: Exercise[]; secondary: Exercise[] }`.
 
 - [ ] Step 1: testes que falham: 36 músculos com ids únicos; todo exercício do catálogo tem mapa com ≥1 principal; nenhum músculo repetido entre principal e secundário; todo id citado existe; `musclesOf("supino")` = principal `peitest`, secundários incluem `deltant` e `tricepslat`; `ecm` e `tibial` têm `note` e nenhum exercício; todo outro músculo tem ≥1 exercício principal; os 9 exercícios novos do spec existem com o grupo do spec (`panturrilha-sentada`, `panturrilha-leg-press`, `cadeira-adutora`, `agachamento-sumo`, `hiperextensao`, `rosca-punho`, `rosca-inversa`, `rotacao-externa`, `prancha-lateral`).
@@ -47,6 +49,7 @@
 **Files:** Create `frontend/src/state/muscles.ts`; Test `frontend/tests/muscles.test.ts`
 
 **Interfaces:**
+
 - Consumes: Task 1.
 - Produces: `interface MuscleStatus { muscle: MuscleId; sets: number; percent: number; level: Level }`; `idealMuscles(workouts, weeklyGoal): MuscleStatus[]`; `realMuscles(runs, now): MuscleStatus[]` (mesma janela de segunda a domingo e regra `reps > 0` de `realWeek`); ambos devolvem os 36 na ordem de `MUSCLES`.
 
@@ -60,6 +63,7 @@
 **Files:** Create `frontend/src/screens/body-shapes.ts`; Rewrite `frontend/src/screens/BodyFigure.tsx`; Modify `frontend/src/screens/BodyMapCard.tsx`, `frontend/src/styles.css`; Test `frontend/tests/body-map.test.tsx`
 
 **Interfaces:**
+
 - Consumes: Tasks 1–2.
 - Produces: `BodyFigure({ statuses: MuscleStatus[]; selected: MuscleId | null; onSelect(id) })`; `describeMuscle(status): string` = `"<nome>: <n> séries, <p>%, <nível>"`.
 
