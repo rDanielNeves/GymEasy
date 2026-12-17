@@ -1000,3 +1000,101 @@ fieldset.exercise .hint {
   border-radius: 0 var(--radius) var(--radius) 0;
   background: var(--surface-raised);
 }
+
+/* Seu corpo na semana: níveis de séries por grupo. */
+:root {
+  --level-none: #3a3a3a;
+  --level-low: #e10600;
+  --level-below: #f5b700;
+  --level-ok: #22c55e;
+  --level-high: #ff8a00;
+}
+
+.mode-switch {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.mode-switch button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.body-figure {
+  display: block;
+  width: 100%;
+  max-width: 22rem;
+  margin: 0.5rem auto;
+}
+
+.body-figure .neutral {
+  fill: #262626;
+}
+
+.body-figure text {
+  fill: var(--muted);
+  font-size: 9px;
+}
+
+.body-figure .region {
+  cursor: pointer;
+  stroke: var(--bg);
+  stroke-width: 1;
+}
+
+.body-figure .region:focus-visible,
+.body-figure .region.is-selected {
+  outline: none;
+  stroke: var(--text);
+  stroke-width: 2;
+}
+
+.region.level-none {
+  fill: var(--level-none);
+}
+.region.level-low {
+  fill: var(--level-low);
+}
+.region.level-below {
+  fill: var(--level-below);
+}
+.region.level-ok {
+  fill: var(--level-ok);
+}
+.region.level-high {
+  fill: var(--level-high);
+}
+
+.body-map-list {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.body-map-list li {
+  padding: 0.35rem 0.5rem 0.35rem 0.6rem;
+  border-left: 4px solid var(--level-none);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  font-size: 0.9rem;
+}
+
+.body-map-list li.level-low {
+  border-left-color: var(--level-low);
+}
+.body-map-list li.level-below {
+  border-left-color: var(--level-below);
+}
+.body-map-list li.level-ok {
+  border-left-color: var(--level-ok);
+}
+.body-map-list li.level-high {
+  border-left-color: var(--level-high);
+}
+
+.body-map-list li.selected {
+  background: var(--surface-raised);
+  font-weight: 600;
+}

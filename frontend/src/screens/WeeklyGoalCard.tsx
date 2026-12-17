@@ -1,15 +1,16 @@
 import { useState } from "react";
 import { useStore } from "../state/store.js";
-import { loadWeeklyGoal, saveWeeklyGoal, weeklyProgress } from "../state/weekly.js";
+import { weeklyProgress } from "../state/weekly.js";
 
 interface WeeklyGoalCardProps {
-  readonly userId: string | null;
+  readonly goal: number;
+  /** Nova meta escolhida; quem chama guarda e repassa aos outros cartões. */
+  readonly onGoalChange: (goal: number) => void;
 }
 
 /** Meta de treinos da semana e sequência de semanas cumpridas. */
-export function WeeklyGoalCard({ userId }: WeeklyGoalCardProps) {
+export function WeeklyGoalCard({ goal, onGoalChange }: WeeklyGoalCardProps) {
   const { state, now } = useStore();
-  const [goal, setGoal] = useState(() => loadWeeklyGoal(userId, state.workouts.length));
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(String(goal));
   const { done, streak } = weeklyProgress(state.runs, goal, now());
@@ -17,8 +18,7 @@ export function WeeklyGoalCard({ userId }: WeeklyGoalCardProps) {
   function save() {
     const value = Number(draft);
     if (!Number.isInteger(value) || value < 1 || value > 7) return;
-    saveWeeklyGoal(userId, value);
-    setGoal(value);
+    onGoalChange(value);
     setEditing(false);
   }
 

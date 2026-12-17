@@ -117,6 +117,9 @@ export function App({
           onPlan={() => {
             goTo("plan");
           }}
+          onEditPlan={() => {
+            goTo("list");
+          }}
         />
       );
       break;

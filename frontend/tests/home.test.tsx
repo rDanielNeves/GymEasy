@@ -14,11 +14,11 @@ describe("Início: resumo da semana", () => {
     expect(screen.getByLabelText("2 sessões nos últimos 7 dias")).toBeInTheDocument();
   });
 
-  it("soma o volume por grupo muscular", () => {
+  it("mostra as séries do Peito na semana no boneco", () => {
     renderWithStore(<Home onStart={vi.fn()} />);
 
-    // Peito: 2 sessões × (3×10×40 + 2×12×10 + 1×11×10) = 2 × 1550 = 3.100 kg·rep.
-    expect(screen.getByText("3.100 kg·rep")).toBeInTheDocument();
+    // Só a sessão de quinta cai na semana (segunda a domingo) de FIXED_NOW: 3 + 3 séries.
+    expect(screen.getByText(/^Peito · 6 séries · 60%/)).toBeInTheDocument();
   });
 
   it("sugere o treino feito há mais tempo, ou nunca feito, e inicia a sessão", () => {

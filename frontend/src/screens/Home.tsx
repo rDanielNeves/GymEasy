@@ -1,25 +1,29 @@
+import { useState } from "react";
+import { BodyMapCard } from "./BodyMapCard.js";
 import { CoachCard } from "./CoachCard.js";
 import { WeeklyGoalCard } from "./WeeklyGoalCard.js";
 import { useStore } from "../state/store.js";
-import { daysBefore, nextSuggestedWorkout, runsSince, volumeByGroup } from "../state/selectors.js";
+import { daysBefore, nextSuggestedWorkout, runsSince } from "../state/selectors.js";
+import { loadWeeklyGoal, saveWeeklyGoal } from "../state/weekly.js";
 import { HowTo } from "./HowTo.js";
 
 const DAY_MS = 86_400_000;
-const numberFormat = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 });
 
 interface HomeProps {
   readonly onStart: (workoutId: string) => void;
   readonly onPlan?: () => void;
+  /** Leva à tela Treinos, para ajustar o plano. */
+  readonly onEditPlan?: () => void;
   /** Conta logada; a meta da semana é guardada por pessoa. */
   readonly userId?: string | null;
 }
 
 /** Painel inicial: resumo dos últimos 7 dias e atalho para o próximo treino. */
-export function Home({ onStart, onPlan, userId = null }: HomeProps) {
+export function Home({ onStart, onPlan, onEditPlan, userId = null }: HomeProps) {
   const { state, now } = useStore();
+  const [goal, setGoal] = useState(() => loadWeeklyGoal(userId, state.workouts.length));
   const current = now();
   const weekRuns = runsSince(state.runs, daysBefore(current, 7));
-  const volumes = volumeByGroup(state, weekRuns);
   const next = nextSuggestedWorkout(state);
 
   let lastRunText = "ainda não foi feito";
@@ -33,14 +37,20 @@ export function Home({ onStart, onPlan, userId = null }: HomeProps) {
       <h2>Início</h2>
       <HowTo
         steps={[
-          "Veja o resumo da semana: sessões e volume por grupo muscular.",
+          "Veja o resumo da semana e, no boneco, quanto cada grupo muscular treinou.",
           "Confira o próximo treino sugerido.",
           "Toque em Iniciar treino para começar a sessão.",
         ]}
       />
 
       <div className="summary-grid">
-        <WeeklyGoalCard userId={userId} />
+        <WeeklyGoalCard
+          goal={goal}
+          onGoalChange={(value) => {
+            saveWeeklyGoal(userId, value);
+            setGoal(value);
+          }}
+        />
         <CoachCard userId={userId} />
         <article className="card">
           <h3>Sessões na semana</h3>
@@ -50,22 +60,7 @@ export function Home({ onStart, onPlan, userId = null }: HomeProps) {
           <p className="hint">Últimos 7 dias</p>
         </article>
 
-        <article className="card">
-          <h3>Volume por grupo</h3>
-          {volumes.length === 0 ? (
-            <p className="muted">Sem séries registradas nesta semana.</p>
-          ) : (
-            <ul className="list volume-list">
-              {volumes.map((item) => (
-                <li key={item.group}>
-                  <span>{item.group}</span>
-                  <strong>{numberFormat.format(item.volumeKg)} kg·rep</strong>
-                </li>
-              ))}
-            </ul>
-          )}
-          <p className="hint">Soma de repetições × carga das séries concluídas.</p>
-        </article>
+        <BodyMapCard weeklyGoal={goal} onEditPlan={onEditPlan} />
 
         <article className="card next-workout">
           <h3>Próximo treino sugerido</h3>
