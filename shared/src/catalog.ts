@@ -1,3 +1,4 @@
+import { musclesOf } from "./muscles.js";
 import type { LoadType } from "./progression.js";
 import type { Exercise } from "./types.js";
 
@@ -115,7 +116,21 @@ export function isKnownExercise(exerciseId: string): boolean {
   return EXERCISE_LIBRARY.some((item) => item.id === exerciseId);
 }
 
-/** Outros exercícios do mesmo grupo muscular, sem o próprio e sem os de `exclude`. */
+/** Quanto dois exercícios se parecem: principais em comum valem 2, qualquer músculo em comum 1. */
+function similarity(a: string, b: string): number {
+  const first = musclesOf(a);
+  const second = musclesOf(b);
+  if (!first || !second) return 0;
+  const all = (map: typeof first) => [...map.primary, ...map.secondary];
+  const primary = first.primary.filter((id) => second.primary.includes(id)).length;
+  const any = all(first).filter((id) => all(second).includes(id)).length;
+  return primary * 2 + any;
+}
+
+/**
+ * Outros exercícios do mesmo grupo muscular, sem o próprio e sem os de `exclude`. Os que
+ * trabalham os mesmos músculos vêm primeiro; empate na ordem do catálogo.
+ */
 export function alternativesFor(exerciseId: string, exclude: readonly string[] = []): Exercise[] {
   const current = EXERCISE_LIBRARY.find((item) => item.id === exerciseId);
   if (!current) return [];
@@ -124,5 +139,8 @@ export function alternativesFor(exerciseId: string, exclude: readonly string[] =
       item.muscleGroup === current.muscleGroup &&
       item.id !== exerciseId &&
       !exclude.includes(item.id),
-  );
+  )
+    .map((item, index) => ({ item, index, score: similarity(exerciseId, item.id) }))
+    .sort((a, b) => b.score - a.score || a.index - b.index)
+    .map(({ item }) => item);
 }

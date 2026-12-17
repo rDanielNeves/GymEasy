@@ -58,6 +58,16 @@ describe("alternativesFor", () => {
     );
   });
 
+  it("põe primeiro as alternativas que trabalham os mesmos músculos", () => {
+    const rosca = alternativesFor("rosca").map((exercise) => exercise.id);
+    expect(rosca.indexOf("rosca-punho")).toBe(rosca.length - 1);
+    const agachamento = alternativesFor("agachamento").map((exercise) => exercise.id);
+    expect(agachamento[0]).toBe("leg-press");
+    for (const id of ["cadeira-adutora", "panturrilha-sentada", "panturrilha"]) {
+      expect(agachamento.indexOf(id), id).toBeGreaterThan(agachamento.indexOf("hack"));
+    }
+  });
+
   it("id desconhecido não tem alternativas", () => {
     expect(alternativesFor("nao-existe")).toEqual([]);
   });

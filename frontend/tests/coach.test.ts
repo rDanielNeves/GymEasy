@@ -96,7 +96,7 @@ describe("estagnação", () => {
     const note = notes.find((item) => item.id === "stagnation:supino");
     expect(note?.text).toContain("sem evoluir há 3 sessões");
     expect(note?.text).toContain("Supino reto com halteres");
-    expect(note?.text).toContain("Supino inclinado");
+    expect(note?.text).toContain("Supino na máquina");
     expect(note?.text).not.toContain("Crucifixo");
   });
 
