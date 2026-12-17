@@ -73,7 +73,7 @@ Três partes, construídas nesta ordem:
   vez. Sem treinos, mostra "Monte um treino para ver o ideal".
 - **Real**: soma as séries registradas (com repetições > 0) nas sessões da semana atual. Zera na
   segunda-feira.
-- **Tela**: um cartão "Seu corpo na semana" com uma chave **Real | Ideal** (na largura de um
+- **Tela**: um cartão "Seu corpo na semana" com **dois botões lado a lado, Real e Ideal** (o selecionado fica destacado; pedido do Daniel) (na largura de um
   celular, dois pares frente/costas lado a lado ficariam pequenos demais). Ele abre no Real; se
   ainda não houver sessão na semana, abre no Ideal.
   - Boneco de frente e de costas lado a lado (SVG próprio). Frente: Ombros, Peito, Bíceps,
@@ -105,7 +105,7 @@ Três partes, construídas nesta ordem:
 
 ## Decisões do construtor (chamadas minhas, marcadas como tal)
 
-- A chave Real | Ideal no lugar de quatro silhuetas lado a lado, por legibilidade em 390px.
+- Os botões Real e Ideal, um boneco por vez, no lugar de quatro silhuetas lado a lado, por legibilidade em 390px (aprovado).
 - O cartão novo substitui o de volume por grupo.
 - Cálculos em funções puras e testadas: `frontend/src/state/workload.ts` (treino longo),
   `bodymap.ts` (bonecos) e `retrospective.ts`; telas finas por cima.
