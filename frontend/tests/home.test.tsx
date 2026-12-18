@@ -8,10 +8,11 @@ import { loadWeeklyGoal, saveWeeklyGoal } from "../src/state/weekly.js";
 import { renderWithStore, sampleState } from "./test-utils.js";
 
 describe("Início: resumo da semana", () => {
-  it("conta as sessões dos últimos 7 dias", () => {
+  it("conta as sessões só no card da meta (segunda a domingo), sem um card de 7 dias", () => {
     renderWithStore(<Home onStart={vi.fn()} />);
 
-    expect(screen.getByLabelText("2 sessões nos últimos 7 dias")).toBeInTheDocument();
+    expect(screen.queryByText("Sessões na semana")).not.toBeInTheDocument();
+    expect(screen.queryByText("Últimos 7 dias")).not.toBeInTheDocument();
   });
 
   it("mostra as séries do Peito na semana no boneco", () => {

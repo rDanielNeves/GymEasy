@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Home } from "../src/screens/Home.js";
@@ -60,7 +60,12 @@ describe("Seu corpo na semana", () => {
       panel.getByText("Empurra o braço à frente e o fecha sobre o peito."),
     ).toBeInTheDocument();
     expect(panel.getByText("Nesta semana: 6 séries · 60% · abaixo")).toBeInTheDocument();
-    expect(panel.getByText(/^Exercícios: Supino reto, Crucifixo/)).toBeInTheDocument();
+    expect(
+      panel.getByText(
+        "Exercícios: Supino reto, Crucifixo, Supino reto com halteres, Supino na máquina, Crossover na polia e mais 1",
+      ),
+    ).toBeInTheDocument();
+    expect(document.querySelectorAll(".muscle-outline")).toHaveLength(2);
     expect(peito).toHaveAttribute("aria-pressed", "true");
 
     await user.click(peito);
@@ -103,6 +108,35 @@ describe("Seu corpo na semana", () => {
     const panel = within(card().getByRole("status"));
     expect(panel.getByText("Não costuma ter exercício próprio na academia.")).toBeInTheDocument();
     expect(panel.queryByText(/^Exercícios:/)).not.toBeInTheDocument();
+  });
+
+  it("tocar no lado espelhado seleciona o mesmo músculo", () => {
+    renderWithStore(<Home onStart={vi.fn()} />);
+    const copies = document.querySelectorAll('path[aria-hidden="true"].muscle');
+    const mirrored = [...copies].find((path) => path.getAttribute("d")?.startsWith("M65 81"));
+    expect(mirrored).toBeDefined();
+    fireEvent.click(mirrored as Element);
+    expect(
+      within(card().getByRole("status")).getByRole("heading", { name: "Deltoide anterior" }),
+    ).toBeInTheDocument();
+  });
+
+  it("no teclado, o tronco vem antes dos braços", () => {
+    renderWithStore(<Home onStart={vi.fn()} />);
+    const figure = card().getByRole("group", { name: "Boneco de frente e de costas" });
+    const names = within(figure)
+      .getAllByRole("button")
+      .map((button) => button.getAttribute("aria-label") ?? "");
+    expect(names[0]).toMatch(/^Esternocleidomastoideo:/);
+    const first = (prefix: string) => names.findIndex((name) => name.startsWith(prefix));
+    expect(first("Reto abdominal")).toBeLessThan(first("Bíceps braquial"));
+  });
+
+  it("a dica fala de grupo e de músculo", () => {
+    renderWithStore(<Home onStart={vi.fn()} />);
+    expect(
+      card().getByText(/Faixa boa: 10 a 20 séries por grupo e por músculo\./),
+    ).toBeInTheDocument();
   });
 
   it("o botão leva a mudar o treino", async () => {

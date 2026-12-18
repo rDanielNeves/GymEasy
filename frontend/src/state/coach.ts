@@ -48,7 +48,11 @@ function exerciseName(exerciseId: string): string {
   return EXERCISE_LIBRARY.find((item) => item.id === exerciseId)?.name ?? exerciseId;
 }
 
-function listNames(names: readonly string[]): string {
+/** "A, B e C"; com mais de `max` nomes, "A, B, C e mais N". */
+function listNames(names: readonly string[], max = Infinity): string {
+  if (names.length > max) {
+    return `${names.slice(0, max).join(", ")} e mais ${String(names.length - max)}`;
+  }
   if (names.length <= 1) return names.join("");
   return `${names.slice(0, -1).join(", ")} e ${names.at(-1) ?? ""}`;
 }
@@ -106,6 +110,9 @@ function longStreakNote(runs: readonly WorkoutRun[], now: Date): CoachNote | nul
   };
 }
 
+/** Quantos exercícios o aviso de cansaço cita pelo nome. */
+const FATIGUE_MAX_NAMES = 3;
+
 function belowTargetNotes(history: Map<string, ExerciseSession[]>, now: Date): CoachNote[] {
   const below: { exerciseId: string; targetLoadKg: number }[] = [];
   for (const [exerciseId, sessions] of history) {
@@ -116,7 +123,10 @@ function belowTargetNotes(history: Map<string, ExerciseSession[]>, now: Date): C
     below.push({ exerciseId, targetLoadKg: last.targetLoadKg });
   }
   if (below.length >= 2) {
-    const names = listNames(below.map((item) => exerciseName(item.exerciseId)));
+    const names = listNames(
+      below.map((item) => exerciseName(item.exerciseId)),
+      FATIGUE_MAX_NAMES,
+    );
     return [
       {
         id: "fatigue:geral",

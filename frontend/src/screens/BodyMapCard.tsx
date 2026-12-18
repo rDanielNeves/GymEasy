@@ -27,10 +27,12 @@ function line(status: GroupStatus): string {
 const MAX_EXERCISES = 5;
 
 function names(list: readonly { name: string }[]): string {
-  return list
+  const shown = list
     .slice(0, MAX_EXERCISES)
     .map((item) => item.name)
     .join(", ");
+  const rest = list.length - MAX_EXERCISES;
+  return rest > 0 ? `${shown} e mais ${String(rest)}` : shown;
 }
 
 /** Painel educativo do músculo tocado: nome, função, séries do modo e exercícios. */
@@ -101,7 +103,7 @@ export function BodyMapCard({ weeklyGoal, onEditPlan }: BodyMapCardProps) {
         {mode === "real"
           ? "Séries feitas nesta semana, de segunda a domingo."
           : "O que o seu plano prevê numa semana, no ritmo da sua meta."}{" "}
-        Faixa boa: 10 a 20 séries por grupo.
+        Faixa boa: 10 a 20 séries por grupo e por músculo.
       </p>
 
       {noPlan ? (

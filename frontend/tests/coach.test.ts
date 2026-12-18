@@ -158,6 +158,17 @@ describe("abaixo da meta", () => {
     expect(fatigue?.text).toContain("Remada curvada");
     expect(notes.some((note) => note.kind === "belowTarget")).toBe(false);
   });
+
+  it("com muitos exercícios, cita 3 e resume o resto", () => {
+    const ids = ["supino", "remada", "agachamento", "rosca", "leg-press"];
+    const notes = coachNotes(
+      ids.flatMap((id) => below(id, 40)),
+      WORKOUTS,
+      NOW,
+    );
+    const text = notes.find((note) => note.id === "fatigue:geral")?.text ?? "";
+    expect(text).toMatch(/em [^:]+, [^:]+, [^:]+ e mais 2:/);
+  });
 });
 
 describe("semana leve por tempo", () => {

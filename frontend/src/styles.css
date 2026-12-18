@@ -1052,6 +1052,13 @@ fieldset.exercise .hint {
   stroke-width: 2;
 }
 
+.body-figure .muscle-outline {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 2;
+  pointer-events: none;
+}
+
 .muscle.level-none {
   fill: var(--level-none);
 }

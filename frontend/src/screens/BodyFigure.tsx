@@ -73,14 +73,25 @@ export function BodyFigure({ statuses, selected, onSelect }: BodyFigureProps) {
       BODY.map((d, index) =>
         ARM_BODY.has(index) === arm ? <path key={index} d={d} className="silhouette" /> : null,
       );
+    // Silhueta do braço por baixo do tronco; músculos do tronco antes dos do braço, para o
+    // teclado percorrer o corpo de cima para baixo e só depois os braços.
+    const arm = entries.filter(([id]) => ARM_MUSCLES.has(id));
+    const chosen = entries.find(([id]) => id === selected);
     return (
       <>
-        <g transform={ARM_TURN}>
-          {body(true)}
-          {draw(entries.filter(([id]) => ARM_MUSCLES.has(id)))}
-        </g>
+        <g transform={ARM_TURN}>{body(true)}</g>
         {body(false)}
         {draw(entries.filter(([id]) => !ARM_MUSCLES.has(id)))}
+        <g transform={ARM_TURN}>{draw(arm)}</g>
+        {chosen ? (
+          // Contorno por cima de tudo: os vizinhos desenhados depois não o escondem.
+          <path
+            d={chosen[1]}
+            className="muscle-outline"
+            transform={ARM_MUSCLES.has(chosen[0]) ? ARM_TURN : undefined}
+            aria-hidden="true"
+          />
+        ) : null}
       </>
     );
   }
