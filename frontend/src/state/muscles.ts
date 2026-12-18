@@ -1,15 +1,25 @@
 // Séries por músculo na semana, para o boneco anatômico: o principal de um exercício conta
-// 1 série e o secundário ½. Mesma régua dos grupos (meta 10, faixa 10–20).
-import { MUSCLES, musclesOf, type MuscleId, type Workout, type WorkoutRun } from "@gymeasy/shared";
-import { levelFor, percentOf, type Level } from "./bodymap.js";
+// 1 série e o secundário ½. A faixa depende do tamanho do músculo.
+import {
+  muscleRange,
+  MUSCLES,
+  musclesOf,
+  type MuscleId,
+  type Workout,
+  type WorkoutRun,
+} from "@gymeasy/shared";
+import { levelInRange, type Level } from "./bodymap.js";
 import { weekStart } from "./weekly.js";
 
 export interface MuscleStatus {
   readonly muscle: MuscleId;
   /** Inteiro; o nível e o % são calculados sobre ele. */
   readonly sets: number;
+  /** % da meta do músculo. */
   readonly percent: number;
   readonly level: Level;
+  readonly target: number;
+  readonly max: number;
 }
 
 function addSets(totals: Map<MuscleId, number>, exerciseId: string, sets: number): void {
@@ -22,7 +32,15 @@ function addSets(totals: Map<MuscleId, number>, exerciseId: string, sets: number
 function toStatuses(totals: ReadonlyMap<MuscleId, number>): MuscleStatus[] {
   return MUSCLES.map(({ id }) => {
     const sets = Math.round(totals.get(id) ?? 0);
-    return { muscle: id, sets, percent: percentOf(sets), level: levelFor(sets) };
+    const { target, max } = muscleRange(id);
+    return {
+      muscle: id,
+      sets,
+      percent: Math.round((sets / target) * 100),
+      level: levelInRange(sets, target, max),
+      target,
+      max,
+    };
   });
 }
 

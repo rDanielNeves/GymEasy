@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { EXERCISE_LIBRARY } from "../src/catalog.js";
-import { EXERCISE_MUSCLES, exercisesForMuscle, MUSCLES, musclesOf } from "../src/muscles.js";
+import {
+  EXERCISE_MUSCLES,
+  exercisesForMuscle,
+  MUSCLE_RANGE,
+  muscleRange,
+  MUSCLES,
+  musclesOf,
+} from "../src/muscles.js";
 
 const ids = new Set(MUSCLES.map((muscle) => muscle.id));
 
@@ -64,5 +71,43 @@ describe("músculos", () => {
 
   it("um exercício desconhecido não tem mapa", () => {
     expect(musclesOf("nao-existe")).toBeUndefined();
+  });
+
+  it("cada músculo tem um tamanho e a faixa do tamanho", () => {
+    expect(MUSCLE_RANGE).toEqual({
+      large: { target: 10, max: 20 },
+      medium: { target: 6, max: 12 },
+      small: { target: 4, max: 8 },
+    });
+    const sizes = Object.fromEntries(MUSCLES.map((muscle) => [muscle.id, muscle.size]));
+    expect(Object.values(sizes).every((size) => size in MUSCLE_RANGE)).toBe(true);
+    expect(MUSCLES.filter((muscle) => muscle.size === "large").map((muscle) => muscle.id)).toEqual([
+      "peitclav",
+      "peitest",
+      "dorsal",
+      "glutmax",
+      "retofem",
+      "vastolat",
+      "vastomed",
+      "bicfem",
+      "semit",
+    ]);
+    expect(
+      MUSCLES.filter((muscle) => muscle.size === "small")
+        .map((muscle) => muscle.id)
+        .sort(),
+    ).toEqual([
+      "braquial",
+      "braquiorr",
+      "ecm",
+      "extensores",
+      "flexores",
+      "infra",
+      "sartorio",
+      "serratil",
+      "tfl",
+      "tibial",
+    ]);
+    expect(muscleRange("deltpost")).toEqual({ target: 6, max: 12 });
   });
 });

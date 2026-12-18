@@ -41,8 +41,18 @@ export type MuscleId =
   | "gastro"
   | "soleo";
 
+/** Tamanho do músculo: define a faixa de séries por semana. */
+export type MuscleSize = "large" | "medium" | "small";
+
+export const MUSCLE_RANGE: Readonly<Record<MuscleSize, { target: number; max: number }>> = {
+  large: { target: 10, max: 20 },
+  medium: { target: 6, max: 12 },
+  small: { target: 4, max: 8 },
+};
+
 export interface Muscle {
   readonly id: MuscleId;
+  readonly size: MuscleSize;
   readonly name: string;
   /** O que o músculo faz, numa frase. */
   readonly fn: string;
@@ -52,8 +62,37 @@ export interface Muscle {
 
 const NO_OWN = "Não costuma ter exercício próprio na academia.";
 
+const LARGE: readonly MuscleId[] = [
+  "peitclav",
+  "peitest",
+  "dorsal",
+  "glutmax",
+  "retofem",
+  "vastolat",
+  "vastomed",
+  "bicfem",
+  "semit",
+];
+const SMALL: readonly MuscleId[] = [
+  "ecm",
+  "infra",
+  "braquial",
+  "braquiorr",
+  "flexores",
+  "extensores",
+  "tfl",
+  "serratil",
+  "sartorio",
+  "tibial",
+];
+
+function sizeOf(id: MuscleId): MuscleSize {
+  if (LARGE.includes(id)) return "large";
+  return SMALL.includes(id) ? "small" : "medium";
+}
+
 /** Na ordem do desenho: de cima para baixo. */
-export const MUSCLES: readonly Muscle[] = [
+const BASE: readonly Omit<Muscle, "size">[] = [
   { id: "ecm", name: "Esternocleidomastoideo", fn: "Gira e inclina a cabeça.", note: NO_OWN },
   { id: "trapsup", name: "Trapézio, parte de cima", fn: "Eleva os ombros." },
   { id: "trapmed", name: "Trapézio, parte do meio", fn: "Junta as escápulas." },
@@ -122,6 +161,16 @@ export const MUSCLES: readonly Muscle[] = [
   { id: "gastro", name: "Gastrocnêmio (panturrilha)", fn: "Põe você na ponta do pé." },
   { id: "soleo", name: "Sóleo (panturrilha)", fn: "Ponta do pé com o joelho dobrado." },
 ];
+
+export const MUSCLES: readonly Muscle[] = BASE.map((muscle) => ({
+  ...muscle,
+  size: sizeOf(muscle.id),
+}));
+
+/** Meta e máximo de séries por semana do músculo. */
+export function muscleRange(id: MuscleId): { target: number; max: number } {
+  return MUSCLE_RANGE[sizeOf(id)];
+}
 
 export interface ExerciseMuscles {
   readonly primary: readonly MuscleId[];

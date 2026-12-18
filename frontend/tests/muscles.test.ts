@@ -1,5 +1,6 @@
 import { MUSCLES, type Workout, type WorkoutRun } from "@gymeasy/shared";
 import { describe, expect, it } from "vitest";
+import { levelInRange } from "../src/state/bodymap.js";
 import { idealMuscles, realMuscles, type MuscleStatus } from "../src/state/muscles.js";
 
 function workout(id: string, items: readonly [string, number][]): Workout {
@@ -53,14 +54,36 @@ describe("idealMuscles", () => {
   });
 
   it("arredonda só no fim e calcula o nível sobre o arredondado", () => {
-    // Tríceps lateral: ½ × 5 séries = 2,5 → 3.
+    // Tríceps lateral (médio, meta 6): ½ × 5 séries = 2,5 → 3.
     const list = idealMuscles([workout("A", [["supino", 5]])], 1);
-    expect(of(list, "tricepslat")).toMatchObject({ sets: 3, percent: 30, level: "low" });
+    expect(of(list, "tricepslat")).toMatchObject({ sets: 3, percent: 50, level: "below" });
   });
 
   it("ignora exercício fora do catálogo", () => {
     const list = idealMuscles([workout("A", [["nao-existe", 4]])], 1);
     expect(list.every((item) => item.sets === 0)).toBe(true);
+  });
+});
+
+describe("faixa por tamanho", () => {
+  it("levelInRange nas bordas", () => {
+    expect(levelInRange(0, 4, 8)).toBe("none");
+    expect(levelInRange(1, 4, 8)).toBe("low");
+    expect(levelInRange(2, 4, 8)).toBe("below");
+    expect(levelInRange(4, 4, 8)).toBe("ok");
+    expect(levelInRange(8, 4, 8)).toBe("ok");
+    expect(levelInRange(9, 4, 8)).toBe("high");
+  });
+
+  it("músculo pequeno usa a meta 4", () => {
+    const list = idealMuscles([workout("A", [["rotacao-externa", 2]])], 1);
+    expect(of(list, "infra")).toMatchObject({
+      sets: 2,
+      percent: 50,
+      level: "below",
+      target: 4,
+      max: 8,
+    });
   });
 });
 

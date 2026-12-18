@@ -24,12 +24,17 @@ export interface GroupStatus {
   readonly level: Level;
 }
 
-export function levelFor(sets: number): Level {
+/** Nível numa faixa: muito pouco abaixo da metade da meta, na faixa da meta até o máximo. */
+export function levelInRange(sets: number, target: number, max: number): Level {
   if (sets <= 0) return "none";
-  if (sets < 5) return "low";
-  if (sets < WEEKLY_TARGET_SETS) return "below";
-  if (sets <= WEEKLY_MAX_SETS) return "ok";
+  if (sets < target / 2) return "low";
+  if (sets < target) return "below";
+  if (sets <= max) return "ok";
   return "high";
+}
+
+export function levelFor(sets: number): Level {
+  return levelInRange(sets, WEEKLY_TARGET_SETS, WEEKLY_MAX_SETS);
 }
 
 export function percentOf(sets: number): number {
