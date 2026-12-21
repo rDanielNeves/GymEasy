@@ -30,6 +30,8 @@ músculo: A a B séries". Os 8 grupos seguem com 10–20; a dica do card passa a
   nenhum treino; se todos estiverem, o primeiro principal.
 - Treino sugerido: entre os treinos que já têm exercício do grupo do exercício sugerido, o de
   menos séries; se nenhum tiver, o de menos séries de todos. Empate: ordem dos treinos.
+- Um treino que já tem o exercício só é sugerido se todos tiverem. Nesse caso não há o que
+  adicionar, e a dica passa para o próximo músculo mais atrás.
 - Texto: "<Músculo> está abaixo no plano: X de Y séries. Experimente <exercício> no <treino>."
   Com X = 0: "<Músculo> não aparece no plano. Experimente <exercício> no <treino>."
 - Botão "Adicionar ao <treino>": adiciona na hora.

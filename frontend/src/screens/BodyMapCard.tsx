@@ -1,5 +1,11 @@
 import { useId, useState } from "react";
-import { exercisesForMuscle, MUSCLES, type MuscleId } from "@gymeasy/shared";
+import {
+  exercisesForMuscle,
+  MUSCLES,
+  type Exercise,
+  type MuscleId,
+  type Workout,
+} from "@gymeasy/shared";
 import {
   bySets,
   idealWeek,
@@ -9,7 +15,9 @@ import {
   type GroupStatus,
 } from "../state/bodymap.js";
 import { idealMuscles, realMuscles, type MuscleStatus } from "../state/muscles.js";
+import { muscleTip, withExercise } from "../state/suggest.js";
 import { useStore } from "../state/store.js";
+import { AddToWorkout } from "./AddToWorkout.js";
 import { BodyFigure } from "./BodyFigure.js";
 
 interface BodyMapCardProps {
@@ -54,6 +62,9 @@ function MusclePanel({ status, mode }: { status: MuscleStatus | undefined; mode:
         {mode === "real" ? "Nesta semana" : "No plano"}: {String(status.sets)} séries ·{" "}
         {String(status.percent)}% · {LEVEL_LABEL[status.level]}
       </p>
+      <p className="hint">
+        Faixa deste músculo: {String(status.target)} a {String(status.max)} séries
+      </p>
       {muscle.note ? <p className="hint">{muscle.note}</p> : null}
       {primary.length > 0 ? <p className="hint">Exercícios: {names(primary)}</p> : null}
       {secondary.length > 0 ? <p className="hint">Ajudam também: {names(secondary)}</p> : null}
@@ -64,7 +75,7 @@ function MusclePanel({ status, mode }: { status: MuscleStatus | undefined; mode:
 /** "Seu corpo na semana": séries por grupo, no real (feito) e no ideal (plano). */
 export function BodyMapCard({ weeklyGoal, onEditPlan }: BodyMapCardProps) {
   const headingId = useId();
-  const { state, now } = useStore();
+  const { state, now, dispatch } = useStore();
   const real = realWeek(state.runs, state.exercises, now());
   const ideal = idealWeek(state.workouts, state.exercises, weeklyGoal);
   const [mode, setMode] = useState<Mode>(() =>
@@ -73,8 +84,19 @@ export function BodyMapCard({ weeklyGoal, onEditPlan }: BodyMapCardProps) {
   const [selected, setSelected] = useState<MuscleId | null>(null);
 
   const statuses = mode === "real" ? real : ideal;
-  const muscles =
-    mode === "real" ? realMuscles(state.runs, now()) : idealMuscles(state.workouts, weeklyGoal);
+  const planMuscles = idealMuscles(state.workouts, weeklyGoal);
+  const muscles = mode === "real" ? realMuscles(state.runs, now()) : planMuscles;
+  // A dica olha o plano nos dois modos: o que ela propõe é mudar o treino.
+  const tip = muscleTip(planMuscles, state.workouts, state.exercises);
+  const [tipMessage, setTipMessage] = useState("");
+
+  function addExercise(exercise: Exercise, workout: Workout): string {
+    const changed = withExercise(workout, exercise.id);
+    if (!changed) return `${exercise.name} já está no ${workout.name}.`;
+    dispatch({ type: "saveWorkout", workout: changed });
+    return `Adicionado ao ${workout.name}: 3 séries de 10. Ajuste a carga quando for treinar.`;
+  }
+
   const toggle = (id: MuscleId) => {
     setSelected((current) => (current === id ? null : id));
   };
@@ -103,7 +125,7 @@ export function BodyMapCard({ weeklyGoal, onEditPlan }: BodyMapCardProps) {
         {mode === "real"
           ? "Séries feitas nesta semana, de segunda a domingo."
           : "O que o seu plano prevê numa semana, no ritmo da sua meta."}{" "}
-        Faixa boa: 10 a 20 séries por grupo e por músculo.
+        Faixa boa: 10 a 20 séries por grupo; cada músculo tem a sua.
       </p>
 
       {noPlan ? (
@@ -112,6 +134,24 @@ export function BodyMapCard({ weeklyGoal, onEditPlan }: BodyMapCardProps) {
         <>
           <BodyFigure statuses={muscles} selected={selected} onSelect={toggle} />
           <MusclePanel status={muscles.find((item) => item.muscle === selected)} mode={mode} />
+          {selected ? <AddToWorkout key={selected} muscle={selected} onAdd={addExercise} /> : null}
+          {tip ? (
+            <div className="muscle-tip">
+              <p>{tip.text}</p>
+              <button
+                type="button"
+                className="secondary small"
+                onClick={() => {
+                  setTipMessage(addExercise(tip.exercise, tip.workout));
+                }}
+              >
+                Adicionar ao {tip.workout.name}
+              </button>
+            </div>
+          ) : null}
+          <p className="hint" aria-live="polite">
+            {tipMessage}
+          </p>
           <details className="muscle-list">
             <summary>Todos os músculos ({String(MUSCLES.length)})</summary>
             <div>

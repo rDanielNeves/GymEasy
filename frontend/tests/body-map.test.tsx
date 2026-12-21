@@ -135,7 +135,7 @@ describe("Seu corpo na semana", () => {
   it("a dica fala de grupo e de músculo", () => {
     renderWithStore(<Home onStart={vi.fn()} />);
     expect(
-      card().getByText(/Faixa boa: 10 a 20 séries por grupo e por músculo\./),
+      card().getByText(/Faixa boa: 10 a 20 séries por grupo; cada músculo tem a sua\./),
     ).toBeInTheDocument();
   });
 
@@ -165,5 +165,76 @@ describe("Seu corpo na semana", () => {
     renderWithStore(<Home onStart={vi.fn()} />, { ...sampleState(), workouts: [], runs: [] });
     await user.click(card().getByRole("button", { name: "Ideal" }));
     expect(card().getByText("Monte um treino para ver o ideal.")).toBeInTheDocument();
+  });
+});
+
+describe("Do boneco para o treino", () => {
+  type User = ReturnType<typeof userEvent.setup>;
+  async function select(user: User, name: string) {
+    await user.click(card().getByText("Todos os músculos (36)"));
+    await user.click(card().getByRole("button", { name }));
+  }
+
+  it("o painel mostra a faixa do músculo", async () => {
+    const user = userEvent.setup();
+    renderWithStore(<Home onStart={vi.fn()} />);
+    await select(user, "Infraespinhal");
+    expect(
+      within(card().getByRole("status")).getByText("Faixa deste músculo: 4 a 8 séries"),
+    ).toBeInTheDocument();
+  });
+
+  it("a dica adiciona o exercício e passa para o próximo músculo", async () => {
+    const user = userEvent.setup();
+    renderWithStore(<Home onStart={vi.fn()} />);
+    expect(
+      card().getByText(/^Trapézio, parte de cima não aparece no plano\. Experimente Encolhimento/),
+    ).toBeInTheDocument();
+    await user.click(card().getByRole("button", { name: "Adicionar ao Treino B" }));
+    expect(
+      card().getByText(
+        "Adicionado ao Treino B: 3 séries de 10. Ajuste a carga quando for treinar.",
+      ),
+    ).toBeInTheDocument();
+    expect(card().queryByText(/^Trapézio, parte de cima não aparece/)).toBeNull();
+  });
+
+  it("no painel, escolhe exercício e treino; repetido avisa e não muda nada", async () => {
+    const user = userEvent.setup();
+    renderWithStore(<Home onStart={vi.fn()} />);
+    await select(user, "Infraespinhal");
+    await user.click(card().getByRole("button", { name: "Adicionar ao treino" }));
+    expect(card().getByLabelText("Exercício")).toHaveDisplayValue("Rotação externa na polia");
+    await user.selectOptions(card().getByLabelText("Treino"), "Treino A");
+    await user.click(card().getByRole("button", { name: "Adicionar" }));
+    expect(card().getByText(/^Adicionado ao Treino A: 3 séries de 10\./)).toBeInTheDocument();
+
+    await user.selectOptions(card().getByLabelText("Treino"), "Treino A");
+    await user.click(card().getByRole("button", { name: "Adicionar" }));
+    expect(card().getByText("Rotação externa na polia já está no Treino A.")).toBeInTheDocument();
+  });
+
+  it("trocar de músculo recomeça o formulário com os exercícios dele", async () => {
+    const user = userEvent.setup();
+    renderWithStore(<Home onStart={vi.fn()} />);
+    await select(user, "Infraespinhal");
+    await user.click(card().getByRole("button", { name: "Adicionar ao treino" }));
+    await user.click(card().getByRole("button", { name: "Sóleo (panturrilha)" }));
+    expect(card().queryByLabelText("Exercício")).toBeNull();
+    await user.click(card().getByRole("button", { name: "Adicionar ao treino" }));
+    expect(card().getByLabelText("Exercício")).toHaveDisplayValue(/sentad/i);
+  });
+
+  it("músculo com nota não tem o botão; sem treinos não há dica nem botão", async () => {
+    const user = userEvent.setup();
+    const { unmount } = renderWithStore(<Home onStart={vi.fn()} />);
+    await select(user, "Esternocleidomastoideo");
+    expect(card().queryByRole("button", { name: "Adicionar ao treino" })).toBeNull();
+    unmount();
+
+    renderWithStore(<Home onStart={vi.fn()} />, { ...sampleState(), workouts: [] });
+    await select(user, "Infraespinhal");
+    expect(card().queryByRole("button", { name: /^Adicionar ao/ })).toBeNull();
+    expect(card().queryByText(/Experimente/)).toBeNull();
   });
 });
