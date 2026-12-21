@@ -1,28 +1,33 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { formatLoad, validateLoadKg, validateReps } from "@gymeasy/shared";
 import { findExercise, suggestionFor } from "../state/selectors.js";
+import {
+  clearSessionDraft,
+  describeStart,
+  loadSessionDraft,
+  saveSessionDraft,
+  type DraftRows,
+  type DraftSet,
+} from "../state/session-draft.js";
 import { useStore } from "../state/store.js";
 import type { RunExercise, Workout, WorkoutExercise, WorkoutRun } from "../state/types.js";
+import { useWakeLock } from "../state/wake-lock.js";
+import { ConfirmDelete } from "./ConfirmDelete.js";
 import { HowTo } from "./HowTo.js";
-import { RestTimer } from "./RestTimer.js";
+import { RestTimer, type RestTimerHandle } from "./RestTimer.js";
 import { SuggestionPanel } from "./SuggestionPanel.js";
 import { SwapExercise } from "./SwapExercise.js";
 
-interface DraftSet {
-  readonly reps: string;
-  readonly load: string;
-  readonly done: boolean;
-}
-
-type Draft = Readonly<Record<string, readonly DraftSet[]>>;
-
 interface WorkoutSessionProps {
   readonly workoutId: string;
+  /** Conta logada; o treino em andamento é guardado por pessoa. */
+  readonly userId?: string | null;
   readonly onExit: () => void;
 }
 
-export function WorkoutSession({ workoutId, onExit }: WorkoutSessionProps) {
+export function WorkoutSession({ workoutId, userId = null, onExit }: WorkoutSessionProps) {
   const { state } = useStore();
+  const [attempt, setAttempt] = useState(0);
   const workout = state.workouts.find((item) => item.id === workoutId);
 
   if (!workout) {
@@ -36,12 +41,25 @@ export function WorkoutSession({ workoutId, onExit }: WorkoutSessionProps) {
     );
   }
 
-  return <SessionBody key={workout.id} workout={workout} onExit={onExit} />;
+  return (
+    <SessionBody
+      key={`${workout.id}-${String(attempt)}`}
+      workout={workout}
+      userId={userId}
+      onExit={onExit}
+      onRestart={() => {
+        clearSessionDraft(userId, workout.id);
+        setAttempt((previous) => previous + 1);
+      }}
+    />
+  );
 }
 
 interface SessionBodyProps {
   readonly workout: Workout;
+  readonly userId: string | null;
   readonly onExit: () => void;
+  readonly onRestart: () => void;
 }
 
 function draftRows(item: WorkoutExercise, load = String(item.targetLoadKg)): DraftSet[] {
@@ -52,17 +70,45 @@ function draftRows(item: WorkoutExercise, load = String(item.targetLoadKg)): Dra
   }));
 }
 
-function SessionBody({ workout, onExit }: SessionBodyProps) {
+function SessionBody({ workout, userId, onExit, onRestart }: SessionBodyProps) {
   const { state, dispatch, now } = useStore();
   const workoutId = workout.id;
 
-  const [startedAt] = useState(() => now().toISOString());
+  // Começou antes e não finalizou (o celular fechou o app, por exemplo): continua de onde parou.
+  const [resumed] = useState(() => loadSessionDraft(userId, workoutId));
+  const [startedAt] = useState(() => resumed?.startedAt ?? now().toISOString());
+  const [runId] = useState(() => resumed?.runId ?? crypto.randomUUID());
+  const restTimer = useRef<RestTimerHandle>(null);
+  useWakeLock();
   // Exercícios desta sessão: "Trocar só hoje" muda esta lista, não o treino.
-  const [items, setItems] = useState<readonly WorkoutExercise[]>(workout.exercises);
-  const [draft, setDraft] = useState<Draft>(() =>
-    Object.fromEntries(workout.exercises.map((item) => [item.exerciseId, draftRows(item)])),
+  const [initial] = useState<{
+    readonly items: readonly WorkoutExercise[];
+    readonly rows: DraftRows;
+  }>(
+    () =>
+      resumed ?? {
+        items: workout.exercises,
+        rows: Object.fromEntries(
+          workout.exercises.map((item) => [item.exerciseId, draftRows(item)]),
+        ),
+      },
   );
+  const [items, setItems] = useState(initial.items);
+  const [draft, setDraft] = useState(initial.rows);
   const [errors, setErrors] = useState<readonly string[]>([]);
+
+  // Guarda a cada mudança; só abrir o treino não cria um rascunho.
+  useEffect(() => {
+    if (items === initial.items && draft === initial.rows) return;
+    saveSessionDraft(userId, {
+      workoutId,
+      runId,
+      startedAt,
+      items,
+      rows: draft,
+      savedAt: Date.now(),
+    });
+  }, [items, draft, initial, userId, workoutId, runId, startedAt]);
 
   function swapToday(fromId: string, toId: string) {
     const current = items.find((item) => item.exerciseId === fromId);
@@ -102,6 +148,17 @@ function SessionBody({ workout, onExit }: SessionBodyProps) {
         ),
       };
     });
+  }
+
+  function markDone(exerciseId: string, index: number, done: boolean) {
+    updateRow(exerciseId, index, { done });
+    if (!done) return;
+    const missing = Object.entries(draft).some(([id, rows]) =>
+      rows.some((row, rowIndex) => !row.done && !(id === exerciseId && rowIndex === index)),
+    );
+    // Depois da última série do treino não há o que esperar.
+    if (missing) restTimer.current?.restart();
+    else restTimer.current?.reset();
   }
 
   function applyDecidedLoad(exerciseId: string, loadKg: number) {
@@ -153,28 +210,43 @@ function SessionBody({ workout, onExit }: SessionBodyProps) {
     }));
 
     const run: WorkoutRun = {
-      id: crypto.randomUUID(),
+      id: runId,
       workoutId,
       workoutName: workout.name,
       startedAt,
       exercises,
     };
     dispatch({ type: "finishRun", run });
+    clearSessionDraft(userId, workoutId);
     onExit();
   }
 
   return (
     <section className="session">
       <h2>{workout.name}</h2>
+      {resumed ? (
+        <div className="card resumed">
+          <p>
+            Você continuou o treino começado em {describeStart(resumed.startedAt)}. Para começar do
+            zero, exclua o que foi marcado.
+          </p>
+          <ConfirmDelete
+            what="o treino em andamento"
+            detail="As séries marcadas nele serão perdidas."
+            onConfirm={onRestart}
+          />
+        </div>
+      ) : null}
       <HowTo
         steps={[
           "Confira a sugestão de carga, se houver, e aceite, ajuste ou recuse.",
           "Para cada série, informe repetições e carga e marque como concluída.",
-          "Use o timer de descanso entre as séries.",
+          "O descanso começa sozinho quando você marca uma série.",
+          "Se o app fechar no meio, as séries marcadas continuam guardadas neste aparelho.",
           "Toque em Finalizar sessão para salvar no histórico.",
         ]}
       />
-      <RestTimer />
+      <RestTimer ref={restTimer} />
 
       {errors.length > 0 ? (
         <div role="alert" className="error">
@@ -279,7 +351,7 @@ function SessionBody({ workout, onExit }: SessionBodyProps) {
                       type="checkbox"
                       checked={row.done}
                       onChange={(event) => {
-                        updateRow(item.exerciseId, index, { done: event.target.checked });
+                        markDone(item.exerciseId, index, event.target.checked);
                       }}
                     />
                     <span className="sr-only">

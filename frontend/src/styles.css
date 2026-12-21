@@ -535,6 +535,36 @@ details.howto li,
   margin-top: 0.5rem;
 }
 
+/* Contagem do descanso, fixa logo abaixo do cabeçalho. */
+.rest-timer > .rest-pill {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 4.25rem);
+  right: 1rem;
+  z-index: 6;
+  margin: 0;
+  padding: 0.4rem 0.85rem;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: var(--surface-raised);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.rest-timer > .rest-pill.finished {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.open-session {
+  border-color: var(--accent);
+}
+
+.open-session h2 {
+  margin: 0;
+  font-size: 1.4rem;
+}
+
 /* Timer de descanso: o número é o protagonista. */
 .rest-timer {
   display: grid;

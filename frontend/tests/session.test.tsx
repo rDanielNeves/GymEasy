@@ -1,11 +1,15 @@
 // @vitest-environment jsdom
 import { screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { WorkoutSession } from "../src/screens/WorkoutSession.js";
 import { renderWithStore } from "./test-utils.js";
 
 // Treino A: supino (sugestão de aumento para 42,5 kg) e crucifixo (manutenção).
+
+beforeEach(() => {
+  window.localStorage.clear();
+});
 
 function supinoSection() {
   return screen.getByRole("group", { name: "Supino reto" });

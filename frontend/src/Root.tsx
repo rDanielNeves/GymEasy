@@ -14,6 +14,7 @@ import {
   saveOutbox,
   saveSnapshot,
 } from "./state/outbox.js";
+import { clearSessionDrafts } from "./state/session-draft.js";
 import { StoreProvider, type Action } from "./state/store.js";
 import type { AppState } from "./state/types.js";
 import { createSyncer, type Syncer } from "./state/syncer.js";
@@ -242,6 +243,7 @@ export function Root({ api }: RootProps) {
                   // Conta excluída: nada dela fica neste aparelho.
                   forget(phase.user);
                   saveOutbox(phase.user.id, []);
+                  clearSessionDrafts(phase.user.id);
                   setNotice(null);
                   setPhase({ name: "signedOut" });
                 }}

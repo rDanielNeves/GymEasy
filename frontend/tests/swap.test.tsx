@@ -1,13 +1,17 @@
 // @vitest-environment jsdom
 import { render, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { WorkoutEditor } from "../src/screens/WorkoutEditor.js";
 import { WorkoutSession } from "../src/screens/WorkoutSession.js";
 import { StoreProvider, type Action } from "../src/state/store.js";
 import { FIXED_NOW, sampleState } from "./test-utils.js";
 
 // Treino A dos dados de exemplo: supino reto e crucifixo (ambos de peito).
+
+beforeEach(() => {
+  window.localStorage.clear();
+});
 
 function renderWithSpy(ui: React.ReactElement) {
   const onAction = vi.fn<(action: Action) => void>();

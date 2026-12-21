@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RestTimer } from "../src/screens/RestTimer.js";
 
 beforeEach(() => {
+  window.localStorage.clear();
   vi.useFakeTimers();
 });
 
@@ -88,5 +89,51 @@ describe("Timer de descanso", () => {
     });
 
     expect(screen.getByText("01:00")).toBeInTheDocument();
+  });
+
+  it("com a tela apagada, segue o relógio de verdade", () => {
+    const playSound = vi.fn();
+    render(<RestTimer playSound={playSound} />);
+    fireEvent.click(screen.getByLabelText("Aviso sonoro ao fim do descanso"));
+    fireEvent.click(screen.getByRole("button", { name: "Iniciar" }));
+
+    // O celular congelou o app: o relógio andou, mas nenhum intervalo rodou.
+    vi.setSystemTime(Date.now() + 40_000);
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    expect(screen.getByText("00:50")).toBeInTheDocument();
+
+    vi.setSystemTime(Date.now() + 600_000);
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    expect(screen.getByText("Descanso concluído.")).toBeInTheDocument();
+    advance(5000);
+    expect(playSound).toHaveBeenCalledOnce();
+  });
+
+  it("lembra a duração e o aviso sonoro no próximo treino", () => {
+    const { unmount } = render(<RestTimer />);
+    fireEvent.change(screen.getByLabelText("Duração do descanso (segundos)"), {
+      target: { value: "60" },
+    });
+    fireEvent.click(screen.getByLabelText("Aviso sonoro ao fim do descanso"));
+    unmount();
+
+    render(<RestTimer />);
+    expect(screen.getByText("01:00")).toBeInTheDocument();
+    expect(screen.getByLabelText("Duração do descanso (segundos)")).toHaveValue(60);
+    expect(screen.getByLabelText("Aviso sonoro ao fim do descanso")).toBeChecked();
+  });
+
+  it("mostra a contagem no aviso fixo enquanto roda e ao terminar", () => {
+    render(<RestTimer />);
+    expect(screen.queryByText(/^Descanso \d/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Iniciar" }));
+    advance(1000);
+    expect(screen.getByText("Descanso 01:29")).toBeInTheDocument();
+    advance(89_000);
+    expect(screen.getByText("Hora da próxima série")).toBeInTheDocument();
   });
 });

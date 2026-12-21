@@ -1,8 +1,22 @@
-import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import {
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type Ref,
+} from "react";
+import {
+  isValidRest,
+  loadRestPreferences,
+  MAX_SECONDS,
+  MIN_SECONDS,
+  saveRestPreferences,
+} from "../state/rest-preferences.js";
 
-const DEFAULT_SECONDS = 90;
-const MIN_SECONDS = 1;
-const MAX_SECONDS = 600;
+/** Só para redesenhar: o tempo vem do relógio, não da contagem de intervalos. */
+const TICK_MS = 250;
+const FINISHED = "Descanso concluído.";
 
 /** Bipe curto com Web Audio. Ignorado quando o navegador não suporta. */
 export function playBeep(): void {
@@ -27,30 +41,60 @@ function formatClock(totalSeconds: number): string {
   return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
 }
 
+export interface RestTimerHandle {
+  /** Começa um descanso novo, do tempo cheio. */
+  restart: () => void;
+  /** Para e volta ao tempo cheio. */
+  reset: () => void;
+}
+
 interface RestTimerProps {
+  readonly ref?: Ref<RestTimerHandle>;
   /** Chamado ao fim do descanso, se o aviso sonoro estiver ligado. */
   readonly playSound?: () => void;
 }
 
-export function RestTimer({ playSound = playBeep }: RestTimerProps) {
-  const [seconds, setSeconds] = useState(DEFAULT_SECONDS);
-  const [remaining, setRemaining] = useState(DEFAULT_SECONDS);
+export function RestTimer({ ref, playSound = playBeep }: RestTimerProps) {
+  const [saved] = useState(loadRestPreferences);
+  const [seconds, setSeconds] = useState(saved.seconds);
+  const [remaining, setRemaining] = useState(saved.seconds);
   const [running, setRunning] = useState(false);
-  const [soundOn, setSoundOn] = useState(false);
+  const [soundOn, setSoundOn] = useState(saved.sound);
   const [status, setStatus] = useState("");
   const [durationError, setDurationError] = useState<string | null>(null);
 
   // Refs espelham o estado para o intervalo ler valores atuais sem reagendar efeitos.
   const intervalRef = useRef<number | null>(null);
-  const remainingRef = useRef(DEFAULT_SECONDS);
-  const soundRef = useRef(false);
+  const remainingRef = useRef(saved.seconds);
+  const soundRef = useRef(saved.sound);
+  /** Hora em que o descanso termina (ms); null quando parado. */
+  const endsAtRef = useRef<number | null>(null);
+  const tickRef = useRef<() => void>(() => undefined);
+
+  useEffect(() => {
+    tickRef.current = tick;
+  });
 
   useEffect(() => {
     const interval = intervalRef;
+    // Com a tela apagada o celular congela os intervalos: ao voltar, acerta na hora.
+    const handleVisibility = () => {
+      tickRef.current();
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
     return () => {
+      document.removeEventListener("visibilitychange", handleVisibility);
       if (interval.current !== null) window.clearInterval(interval.current);
     };
   }, []);
+
+  useImperativeHandle(ref, () => ({
+    restart() {
+      setRemainingValue(seconds);
+      handleStart();
+    },
+    reset: handleReset,
+  }));
 
   function setRemainingValue(value: number) {
     remainingRef.current = value;
@@ -58,6 +102,7 @@ export function RestTimer({ playSound = playBeep }: RestTimerProps) {
   }
 
   function stopInterval() {
+    endsAtRef.current = null;
     if (intervalRef.current !== null) {
       window.clearInterval(intervalRef.current);
       intervalRef.current = null;
@@ -69,19 +114,26 @@ export function RestTimer({ playSound = playBeep }: RestTimerProps) {
     setStatus("");
     setRunning(true);
     stopInterval();
+    endsAtRef.current = Date.now() + remainingRef.current * 1000;
     intervalRef.current = window.setInterval(() => {
-      const next = remainingRef.current - 1;
-      setRemainingValue(Math.max(next, 0));
-      if (next <= 0) {
-        stopInterval();
-        setRunning(false);
-        setStatus("Descanso concluído.");
-        if (soundRef.current) playSound();
-      }
-    }, 1000);
+      tickRef.current();
+    }, TICK_MS);
+  }
+
+  function tick() {
+    if (endsAtRef.current === null) return;
+    const next = Math.max(0, Math.ceil((endsAtRef.current - Date.now()) / 1000));
+    setRemainingValue(next);
+    if (next > 0) return;
+    stopInterval();
+    setRunning(false);
+    setStatus(FINISHED);
+    if (soundRef.current) playSound();
   }
 
   function handlePause() {
+    tick();
+    if (endsAtRef.current === null) return; // terminou neste instante
     stopInterval();
     setRunning(false);
     setStatus("Pausado.");
@@ -97,8 +149,7 @@ export function RestTimer({ playSound = playBeep }: RestTimerProps) {
   function handleDurationChange(event: ChangeEvent<HTMLInputElement>) {
     const text = event.target.value.trim();
     const value = text === "" ? Number.NaN : Number(text);
-    const valid = Number.isInteger(value) && value >= MIN_SECONDS && value <= MAX_SECONDS;
-    if (!valid) {
+    if (!isValidRest(value)) {
       setDurationError(
         `Use um valor inteiro de ${String(MIN_SECONDS)} a ${String(MAX_SECONDS)} segundos.`,
       );
@@ -106,6 +157,7 @@ export function RestTimer({ playSound = playBeep }: RestTimerProps) {
     }
     setDurationError(null);
     setSeconds(value);
+    saveRestPreferences({ seconds: value, sound: soundRef.current });
     if (!running) setRemainingValue(value);
   }
 
@@ -144,7 +196,7 @@ export function RestTimer({ playSound = playBeep }: RestTimerProps) {
           inputMode="numeric"
           min={MIN_SECONDS}
           max={MAX_SECONDS}
-          defaultValue={DEFAULT_SECONDS}
+          defaultValue={saved.seconds}
           aria-describedby="rest-duration-hint rest-duration-error"
           onChange={handleDurationChange}
         />
@@ -165,10 +217,18 @@ export function RestTimer({ playSound = playBeep }: RestTimerProps) {
           onChange={(event) => {
             soundRef.current = event.target.checked;
             setSoundOn(event.target.checked);
+            saveRestPreferences({ seconds, sound: event.target.checked });
           }}
         />
         Aviso sonoro ao fim do descanso
       </label>
+
+      {/* Sempre à vista, porque as séries ficam longe do timer. Leitores de tela já ouvem o de cima. */}
+      {running || status === FINISHED ? (
+        <p className={running ? "rest-pill" : "rest-pill finished"} aria-hidden="true">
+          {running ? `Descanso ${formatClock(remaining)}` : "Hora da próxima série"}
+        </p>
+      ) : null}
     </section>
   );
 }

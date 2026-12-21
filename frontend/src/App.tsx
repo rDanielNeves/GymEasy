@@ -4,6 +4,7 @@ import { Home } from "./screens/Home.js";
 import { Measurements } from "./screens/Measurements.js";
 import { PlanBuilder } from "./screens/PlanBuilder.js";
 import { Onboarding } from "./screens/Onboarding.js";
+import { OpenSessionBanner } from "./screens/OpenSessionBanner.js";
 import { WorkoutEditor } from "./screens/WorkoutEditor.js";
 import { WorkoutList } from "./screens/WorkoutList.js";
 import { WorkoutSession } from "./screens/WorkoutSession.js";
@@ -159,6 +160,7 @@ export function App({
         <WorkoutSession
           key={view.workoutId}
           workoutId={view.workoutId}
+          userId={userId}
           onExit={() => {
             goTo("history");
           }}
@@ -231,6 +233,14 @@ export function App({
             ) : null}
           </div>
         ) : null}
+        {view.name === "session" ? null : (
+          <OpenSessionBanner
+            userId={userId}
+            onResume={(workoutId) => {
+              setView({ name: "session", workoutId });
+            }}
+          />
+        )}
         {content}
       </main>
       <nav aria-label="Principal" className="tabbar">
