@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { formatLoad, validateLoadKg, validateReps } from "@gymeasy/shared";
+import { bestLoad, describeSets, lastTime, newRecord } from "../state/records.js";
 import { findExercise, suggestionFor } from "../state/selectors.js";
 import {
   clearSessionDraft,
@@ -13,7 +14,9 @@ import { useStore } from "../state/store.js";
 import type { RunExercise, Workout, WorkoutExercise, WorkoutRun } from "../state/types.js";
 import { useWakeLock } from "../state/wake-lock.js";
 import { ConfirmDelete } from "./ConfirmDelete.js";
+import { ExerciseNote } from "./ExerciseNote.js";
 import { HowTo } from "./HowTo.js";
+import { LoadHelp } from "./LoadHelp.js";
 import { RestTimer, type RestTimerHandle } from "./RestTimer.js";
 import { SuggestionPanel } from "./SuggestionPanel.js";
 import { SwapExercise } from "./SwapExercise.js";
@@ -60,6 +63,10 @@ interface SessionBodyProps {
   readonly userId: string | null;
   readonly onExit: () => void;
   readonly onRestart: () => void;
+}
+
+function formatDay(iso: string): string {
+  return new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
 }
 
 function draftRows(item: WorkoutExercise, load = String(item.targetLoadKg)): DraftSet[] {
@@ -266,6 +273,10 @@ function SessionBody({ workout, userId, onExit, onRestart }: SessionBodyProps) {
         const inWorkout = workout.exercises.some((other) => other.exerciseId === item.exerciseId);
         const suggestion = inWorkout ? suggestionFor(state, workoutId, item.exerciseId) : null;
         const rows = draft[item.exerciseId] ?? [];
+        const last = lastTime(state.runs, item.exerciseId);
+        const best = bestLoad(state.runs, item.exerciseId);
+        const record = newRecord(rows, best);
+        const nextLoad = (rows.find((row) => !row.done) ?? rows.at(-1))?.load.trim();
         const repsHintId = `reps-hint-${item.exerciseId}`;
         const loadHintId = `load-hint-${item.exerciseId}`;
         return (
@@ -274,6 +285,20 @@ function SessionBody({ workout, userId, onExit, onRestart }: SessionBodyProps) {
             <p className="muted">
               Meta: {String(item.targetReps)} repetições com {formatLoad(item.targetLoadKg, "kg")}
             </p>
+            {last ? (
+              <p className="last-time">
+                {`Última vez (${formatDay(last.startedAt)}): ${describeSets(last.sets)}`}
+              </p>
+            ) : null}
+            {best > 0 ? (
+              <p className="last-time">{`Seu recorde: ${formatLoad(best, "kg")}`}</p>
+            ) : null}
+            <p className="record" aria-live="polite">
+              {record === null
+                ? ""
+                : `Novo recorde: ${formatLoad(record, "kg")}! Antes era ${formatLoad(best, "kg")}.`}
+            </p>
+            <ExerciseNote exerciseId={item.exerciseId} exerciseName={name} />
             <SwapExercise
               exerciseId={item.exerciseId}
               exclude={items.map((other) => other.exerciseId)}
@@ -295,6 +320,13 @@ function SessionBody({ workout, userId, onExit, onRestart }: SessionBodyProps) {
                 handleRefuse(item.exerciseId);
               }}
             />
+            {exercise ? (
+              <LoadHelp
+                exerciseId={item.exerciseId}
+                loadType={exercise.loadType}
+                loadKg={nextLoad ? Number(nextLoad) : item.targetLoadKg}
+              />
+            ) : null}
             <p id={repsHintId} className="hint">
               Repetições feitas em cada série.
             </p>

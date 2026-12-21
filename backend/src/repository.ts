@@ -1,13 +1,19 @@
 import { decisionKey, type UserData } from "@gymeasy/shared";
 import type { PrismaClient } from "./generated/prisma/client.js";
-import type { DecisionInput, MeasurementInput, RunInput, WorkoutInput } from "./schemas.js";
+import type {
+  DecisionInput,
+  MeasurementInput,
+  NoteInput,
+  RunInput,
+  WorkoutInput,
+} from "./schemas.js";
 
 // Acesso a dados. Toda operação recebe o userId da sessão e só toca dados desse usuário.
 
 export type SaveResult = "ok" | "not_found" | "conflict";
 
 export async function loadUserData(prisma: PrismaClient, userId: string): Promise<UserData> {
-  const [workouts, runs, measurements, decisions] = await Promise.all([
+  const [workouts, runs, measurements, decisions, notes] = await Promise.all([
     prisma.workout.findMany({
       where: { userId },
       orderBy: { createdAt: "asc" },
@@ -25,6 +31,7 @@ export async function loadUserData(prisma: PrismaClient, userId: string): Promis
     }),
     prisma.measurement.findMany({ where: { userId }, orderBy: { date: "asc" } }),
     prisma.loadDecision.findMany({ where: { userId } }),
+    prisma.exerciseNote.findMany({ where: { userId } }),
   ]);
 
   return {
@@ -68,6 +75,7 @@ export async function loadUserData(prisma: PrismaClient, userId: string): Promis
         decision.decidedAt.toISOString(),
       ]),
     ),
+    notes: Object.fromEntries(notes.map((note) => [note.exerciseId, note.text])),
   };
 }
 
@@ -185,6 +193,24 @@ export async function deleteMeasurement(
 ): Promise<SaveResult> {
   const { count } = await prisma.measurement.deleteMany({ where: { id: measurementId, userId } });
   return count === 0 ? "not_found" : "ok";
+}
+
+/** Grava a anotação do exercício; texto vazio apaga. */
+export async function saveNote(
+  prisma: PrismaClient,
+  userId: string,
+  { exerciseId, text }: NoteInput,
+): Promise<SaveResult> {
+  if (text === "") {
+    await prisma.exerciseNote.deleteMany({ where: { userId, exerciseId } });
+    return "ok";
+  }
+  await prisma.exerciseNote.upsert({
+    where: { userId_exerciseId: { userId, exerciseId } },
+    create: { userId, exerciseId, text },
+    update: { text },
+  });
+  return "ok";
 }
 
 /**

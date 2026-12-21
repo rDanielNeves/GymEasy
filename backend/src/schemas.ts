@@ -1,5 +1,6 @@
 import {
   isKnownExercise,
+  NOTE_MAX_LENGTH,
   validateLoadKg,
   validateMeasurement,
   validateReps,
@@ -128,7 +129,14 @@ export const decisionSchema = z.object({
   at: isoDateTime,
 });
 
+export const noteSchema = z.object({
+  exerciseId,
+  /** Vazio apaga a anotação. */
+  text: z.string().trim().max(NOTE_MAX_LENGTH, "anotação muito longa"),
+});
+
 export type WorkoutInput = z.infer<typeof workoutSchema>;
 export type RunInput = z.infer<typeof runSchema>;
 export type MeasurementInput = z.infer<typeof measurementSchema>;
 export type DecisionInput = z.infer<typeof decisionSchema>;
+export type NoteInput = z.infer<typeof noteSchema>;

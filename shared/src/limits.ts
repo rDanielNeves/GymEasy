@@ -4,6 +4,8 @@ export const LOAD_MIN_KG = 0;
 export const LOAD_MAX_KG = 500;
 export const SETS_MIN = 1;
 export const SETS_MAX = 20;
+/** Tamanho máximo da anotação de um exercício. */
+export const NOTE_MAX_LENGTH = 200;
 
 export type MeasurementType = "body_weight" | "waist" | "arm";
 

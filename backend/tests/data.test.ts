@@ -54,7 +54,13 @@ function runBody(workoutId: string, startedAt = "2026-12-01T10:00:00.000Z") {
 
 describe("dados do usuário", () => {
   it("começa vazio", async () => {
-    expect(await dataOf(ana)).toEqual({ workouts: [], runs: [], measurements: [], decidedAt: {} });
+    expect(await dataOf(ana)).toEqual({
+      workouts: [],
+      runs: [],
+      measurements: [],
+      decidedAt: {},
+      notes: {},
+    });
   });
 
   it("cria e edita um treino mantendo a ordem dos exercícios", async () => {
@@ -164,7 +170,13 @@ describe("isolamento entre usuários", () => {
 
     const bia = new Client(ctx.app);
     await bia.register("Bia", "bia@exemplo.com", undefined, await ana.invite());
-    expect(await dataOf(bia)).toEqual({ workouts: [], runs: [], measurements: [], decidedAt: {} });
+    expect(await dataOf(bia)).toEqual({
+      workouts: [],
+      runs: [],
+      measurements: [],
+      decidedAt: {},
+      notes: {},
+    });
 
     const hijack = await bia.request("PUT", `/api/workouts/${workoutId}`, {
       ...workoutBody,
@@ -253,5 +265,39 @@ describe("exclusão", () => {
     expect(data.workouts).toHaveLength(1);
     expect(data.runs).toHaveLength(1);
     expect(data.measurements).toHaveLength(1);
+  });
+});
+
+describe("anotações por exercício", () => {
+  const save = (client: Client, exerciseId: string, text: unknown) =>
+    client.request("PUT", `/api/notes/${exerciseId}`, { text });
+
+  it("grava, troca e apaga com texto vazio", async () => {
+    expect((await save(ana, "supino", "  banco no furo 3 ")).status).toBe(204);
+    expect((await dataOf(ana)).notes).toEqual({ supino: "banco no furo 3" });
+    await save(ana, "supino", "furo 4");
+    await save(ana, "remada", "pegada aberta");
+    expect((await dataOf(ana)).notes).toEqual({ supino: "furo 4", remada: "pegada aberta" });
+    expect((await save(ana, "supino", " ")).status).toBe(204);
+    expect((await save(ana, "supino", "")).status).toBe(204);
+    expect((await dataOf(ana)).notes).toEqual({ remada: "pegada aberta" });
+  });
+
+  it("recusa exercício desconhecido, texto longo e quem não entrou", async () => {
+    expect((await save(ana, "voador", "x")).status).toBe(400);
+    expect((await save(ana, "supino", "x".repeat(201))).status).toBe(400);
+    expect((await save(ana, "supino", 5)).status).toBe(400);
+    expect((await save(new Client(ctx.app), "supino", "x")).status).toBe(401);
+  });
+
+  it("cada pessoa só vê as suas, e elas saem junto com a conta", async () => {
+    await save(ana, "supino", "da Ana");
+    const bia = new Client(ctx.app);
+    await bia.register("Bia", "bia@exemplo.com", "senha-forte-123", await ana.invite());
+    await save(bia, "supino", "da Bia");
+    expect((await dataOf(ana)).notes).toEqual({ supino: "da Ana" });
+    expect((await dataOf(bia)).notes).toEqual({ supino: "da Bia" });
+    await bia.request("DELETE", "/api/auth/me", { password: "senha-forte-123" });
+    expect(await ctx.prisma.exerciseNote.count()).toBe(1);
   });
 });

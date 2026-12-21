@@ -12,6 +12,7 @@ import {
   deleteRun,
   deleteWorkout,
   loadUserData,
+  saveNote,
   saveRun,
   saveWorkout,
   type SaveResult,
@@ -21,6 +22,7 @@ import {
   deleteAccountSchema,
   loginSchema,
   measurementSchema,
+  noteSchema,
   passwordChangeSchema,
   profileSchema,
   registerSchema,
@@ -49,6 +51,8 @@ class InvalidCodeError extends Error {}
 async function parseBody<T extends z.ZodType>(
   c: Context,
   schema: T,
+  /** Campos que vêm do endereço, e não do corpo. */
+  fromPath: Record<string, unknown> = {},
 ): Promise<{ ok: true; data: z.infer<T> } | { ok: false; response: Response }> {
   let body: unknown;
   try {
@@ -56,6 +60,7 @@ async function parseBody<T extends z.ZodType>(
   } catch {
     return { ok: false, response: c.json({ error: "corpo da requisição inválido" }, 400) };
   }
+  if (typeof body === "object" && body !== null) body = { ...body, ...fromPath };
   const result = schema.safeParse(body);
   if (!result.success) {
     const messages = result.error.issues.map((issue) => issue.message);
@@ -407,6 +412,12 @@ export function createApp({ prisma, jwtSecret, secureCookies }: AppOptions) {
     const parsed = await parseBody(c, decisionSchema);
     if (!parsed.ok) return parsed.response;
     return saveResponse(c, await decideLoad(prisma, c.get("userId"), parsed.data), false);
+  });
+
+  app.put("/notes/:exerciseId", async (c) => {
+    const parsed = await parseBody(c, noteSchema, { exerciseId: c.req.param("exerciseId") });
+    if (!parsed.ok) return parsed.response;
+    return saveResponse(c, await saveNote(prisma, c.get("userId"), parsed.data), false);
   });
 
   app.onError((error, c) => {

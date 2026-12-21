@@ -23,6 +23,8 @@ export function persistAction(api: Api, action: Action): Promise<void> {
         loadKg: action.loadKg,
         at: action.at,
       });
+    case "saveNote":
+      return api.saveNote(action.exerciseId, action.text);
     case "refuseSuggestion":
       return api.decideLoad({
         workoutId: action.workoutId,

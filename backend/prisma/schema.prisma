@@ -26,6 +26,7 @@ model User {
   runs           WorkoutRun[]
   measurements   Measurement[]
   loadDecisions  LoadDecision[]
+  exerciseNotes  ExerciseNote[]
 
   @@map("users")
 }
@@ -130,6 +131,18 @@ model LoadDecision {
 
   @@id([userId, workoutId, exerciseId])
   @@map("load_decisions")
+}
+
+/// Anotação da pessoa sobre um exercício, a mesma em todos os treinos.
+model ExerciseNote {
+  userId     String   @map("user_id") @db.Uuid
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  exerciseId String   @map("exercise_id")
+  text       String
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  @@id([userId, exerciseId])
+  @@map("exercise_notes")
 }
 
 /// Convite de uso único para criar conta. Só o hash do código fica guardado.

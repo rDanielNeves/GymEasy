@@ -33,6 +33,8 @@ export interface Api {
   saveRun(run: WorkoutRun): Promise<void>;
   addMeasurement(entry: MeasurementEntry): Promise<void>;
   decideLoad(decision: LoadDecisionInput): Promise<void>;
+  /** Texto vazio apaga a anotação. */
+  saveNote(exerciseId: string, text: string): Promise<void>;
   deleteWorkout(id: string): Promise<void>;
   deleteRun(id: string): Promise<void>;
   deleteMeasurement(id: string): Promise<void>;
@@ -92,6 +94,8 @@ export function createApi(fetchFn: Fetch = (...args) => fetch(...args)): Api {
     saveRun: (run) => call("POST", "/runs", run),
     addMeasurement: (entry) => call("POST", "/measurements", entry),
     decideLoad: (decision) => call("POST", "/decisions", decision),
+    saveNote: (exerciseId, text) =>
+      call("PUT", `/notes/${encodeURIComponent(exerciseId)}`, { text }),
     deleteWorkout: (id) => call("DELETE", `/workouts/${id}`),
     deleteRun: (id) => call("DELETE", `/runs/${id}`),
     deleteMeasurement: (id) => call("DELETE", `/measurements/${id}`),

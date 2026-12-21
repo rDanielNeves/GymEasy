@@ -85,6 +85,7 @@ export function applyActions(data: UserData, actions: readonly Action[]): UserDa
     runs: state.runs,
     measurements: state.measurements,
     decidedAt: state.decidedAt,
+    notes: state.notes ?? {},
   };
 }
 

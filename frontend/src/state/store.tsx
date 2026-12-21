@@ -19,6 +19,8 @@ export type Action =
   | { readonly type: "deleteWorkout"; readonly workoutId: string }
   | { readonly type: "deleteRun"; readonly runId: string }
   | { readonly type: "deleteMeasurement"; readonly measurementId: string }
+  /** Texto vazio apaga a anotação do exercício. */
+  | { readonly type: "saveNote"; readonly exerciseId: string; readonly text: string }
   | {
       readonly type: "decideLoad";
       readonly workoutId: string;
@@ -67,6 +69,13 @@ export function appReducer(state: AppState, action: Action): AppState {
         ...state,
         measurements: state.measurements.filter((entry) => entry.id !== action.measurementId),
       };
+    case "saveNote": {
+      const others = Object.entries(state.notes ?? {}).filter(([id]) => id !== action.exerciseId);
+      const notes = Object.fromEntries(
+        action.text === "" ? others : [...others, [action.exerciseId, action.text]],
+      );
+      return { ...state, notes };
+    }
     case "decideLoad": {
       // Aceitar ou ajustar: a meta do treino passa a ser a carga decidida pelo usuário.
       const workouts = state.workouts.map((workout) =>

@@ -61,6 +61,11 @@ export interface UserData {
    * só sessões posteriores entram na próxima avaliação.
    */
   readonly decidedAt: Readonly<Record<string, string>>;
+  /**
+   * Anotação da pessoa por exercício, pelo id. Ausente em dados guardados no aparelho
+   * por versões antigas do app.
+   */
+  readonly notes?: Readonly<Record<string, string>>;
 }
 
 export interface UserProfile {

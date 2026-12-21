@@ -535,6 +535,62 @@ details.howto li,
   margin-top: 0.5rem;
 }
 
+/* Última vez, recorde, anotação e contas de cada exercício. */
+.exercise .last-time,
+.exercise .record {
+  margin: 0;
+  color: var(--muted);
+}
+
+.exercise .record {
+  font-weight: 700;
+  color: var(--text);
+}
+
+.exercise .record:not(:empty) {
+  margin: 0.5rem 0;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.exercise-note {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+  margin: 0.5rem 0;
+}
+
+.exercise-note p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.exercise-note textarea {
+  width: 100%;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius);
+  background: var(--field);
+  color: var(--text);
+  font: inherit;
+}
+
+.load-help {
+  margin: 0.5rem 0;
+}
+
+.load-help summary {
+  padding: 0.75rem 0;
+  cursor: pointer;
+  color: var(--muted);
+}
+
+.load-help p {
+  margin: 0 0 0.5rem;
+}
+
 /* Contagem do descanso, fixa logo abaixo do cabeçalho. */
 .rest-timer > .rest-pill {
   position: fixed;
